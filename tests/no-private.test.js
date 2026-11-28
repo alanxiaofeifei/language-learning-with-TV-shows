@@ -42,3 +42,23 @@ test('email scan flags a non-allowlisted address beside an example address', (t)
   assert.equal(staged.status, 1, staged.stdout + staged.stderr);
   assert.ok(staged.stdout.includes(`\n(staged) fixture.txt:1:${blocked}\n`));
 });
+
+test('path scan flags a tracked checkpoint (*.partial.json) and lines/phrases files', (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), 'check-no-private-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const options = { cwd, encoding: 'utf8' };
+  const script = resolve('scripts/check-no-private.sh');
+  const git = (...args) => assert.equal(spawnSync('git', args, options).status, 0);
+  git('init', '-q');
+  writeFileSync(join(cwd, 'ok.json'), '{}\n');
+  git('add', 'ok.json');
+  assert.equal(spawnSync('bash', [script], options).status, 0);
+  for (const name of ['vidA.zh-Hans.proofread.partial.json', 'EP01.lines.json']) {
+    writeFileSync(join(cwd, name), '{}\n');
+    git('add', '-f', name);
+    const r = spawnSync('bash', [script], options);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.ok(r.stdout.includes(name), r.stdout);
+    git('rm', '-q', '--cached', name);
+  }
+});

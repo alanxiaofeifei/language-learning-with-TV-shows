@@ -144,6 +144,36 @@ class Proofread(unittest.TestCase):
             texts = [e["segs"][0]["utf8"] for e in load(w.p["out"])["events"]]
             self.assertEqual(texts[0], "你好啊，安迪！"); self.assertEqual(texts[-1], "明天见！"); self.assertEqual(len(texts), 6)
 
+    def test_malformed_reply_is_retried_then_fails_without_advancing(self):
+        calls = []
+        bad = [{"error": "rate limited"}, {"t": "not a list"}, None]
+        with TemporaryDirectory() as tmp:
+            w = Work(tmp)
+            # batch 1 ok; batch 2 gets three malformed replies -> run stops, checkpoint stays at batch 2
+            with patch.object(proofread_zh, "chat_json", side_effect=self.reply(calls, [{"t": [[0, "你好啊，安迪。"]]}] + bad)):
+                with self.assertRaises(RuntimeError): w.run("--batch", "3")
+            self.assertEqual(len(calls), 4); self.assertEqual(calls[1], calls[3])       # same batch retried
+            self.assertFalse(os.path.exists(w.p["out"]))
+            part = load(w.p["partial"])
+            self.assertEqual(part["next"], 3); self.assertEqual(part["fixed"], {"0": "你好啊，安迪。"})
+            # resume: one malformed reply then a valid one -> episode finished, earlier fix kept
+            calls2 = []
+            with patch.object(proofread_zh, "chat_json",
+                              side_effect=self.reply(calls2, [{"error": "x"}, {"t": [[4, "我们走吧。"]]}])):
+                w.run("--batch", "3")
+            self.assertEqual(len(calls2), 2); self.assertIn("3 [00:07] 好的", calls2[0])
+            texts = [e["segs"][0]["utf8"] for e in load(w.p["out"])["events"]]
+            self.assertEqual(texts[0], "你好啊，安迪。"); self.assertEqual(texts[4], "我们走吧。")
+            self.assertFalse(os.path.exists(w.p["partial"]))
+
+    def test_apply_rejects_reply_without_t_list(self):
+        chunk = [{"idx": 0, "start": 0, "dur": 1, "text": "好的"}]
+        for bad in ({"error": "x"}, {"t": None}, {"t": {"0": "好"}}, [], None, "t"):
+            fixed = {}
+            with self.assertRaises(proofread_zh.BadReply): proofread_zh.apply(chunk, bad, fixed, {"rejected": 0})
+            self.assertEqual(fixed, {})
+        fixed = {}; proofread_zh.apply(chunk, {"t": []}, fixed, {"rejected": 0}); self.assertEqual(fixed, {})
+
     def test_missing_asr_and_non_asr_show(self):
         with TemporaryDirectory() as tmp:
             w = Work(tmp); os.remove(w.p["asr"])

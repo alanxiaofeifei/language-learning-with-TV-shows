@@ -7,7 +7,8 @@ time, so the model can fix proper names and terms, remove ASR hallucinations (st
 mechanical repeats, "subscribe" boilerplate) and fix punctuation. Cue count, order and timing are kept: the model
 returns [idx, text] pairs, an idx it does not return (or one outside the batch) keeps the ASR text, and a cue is
 dropped only when the model returns "" for it. A reply far longer than the ASR cue (text moved in from
-neighbours) is rejected and the ASR text kept.
+neighbours) is rejected and the ASR text kept. A reply without a list under "t" (e.g. {"error": ...}) is a failed
+batch: it is retried twice, then the run stops with the checkpoint still at that batch ({"t": []} = no changes).
 Output is json3 with a "proofread" block (asrSha1, counts, providers); ingest_youtube_json3.py only accepts
 zh files carrying it, so the blank official zh track can never be ingested by mistake. Episodes whose output
 matches the current ASR file are skipped; progress inside an episode is checkpointed after every batch in
@@ -20,6 +21,7 @@ from llm import chat_json, USED
 
 EN_PAD_MS = 3000          # English cues this close to a batch's span are given as context
 CTX_LINES = 3             # previous (already proofread) lines given as context
+RETRIES = 2               # extra calls for a batch whose reply is malformed; then the episode stops unfinished
 
 def paths(work, vid):
     base = os.path.join(work, "subs", vid)
@@ -71,10 +73,16 @@ def user_prompt(chunk, en, ctx):
     parts.append("ASR 台词：\n" + "\n".join(f"{x['idx']} [{mmss(x['start'])}] {x['text']}" for x in chunk))
     return "\n\n".join(parts)
 
+class BadReply(ValueError):
+    """A model reply without a list under "t" (e.g. {"error": ...}): the batch failed, nothing is merged."""
+
 def apply(chunk, reply, fixed, stats):
-    """Merge one batch reply into fixed {idx: text}; only idx inside the chunk count."""
+    """Merge one batch reply into fixed {idx: text}; only idx inside the chunk count. {"t": []} is valid (nothing
+    to change); a reply without a list under "t" raises BadReply before anything is merged."""
+    if not isinstance(reply, dict) or not isinstance(reply.get("t"), list):
+        raise BadReply(f"reply without a list under 't': {str(reply)[:200]}")
     by = {x["idx"]: x for x in chunk}
-    for row in (reply or {}).get("t", []) or []:
+    for row in reply["t"]:
         if not isinstance(row, list) or len(row) < 2 or not isinstance(row[1], str): continue
         try: i = int(row[0])
         except (TypeError, ValueError): continue
@@ -98,10 +106,17 @@ def proofread(c, p, batch):
         chunk = cues[b:b + batch]
         ctx = [fixed.get(x["idx"], x["text"]) for x in cues[max(0, b - CTX_LINES):b]]
         ctx = [t for t in ctx if t]
-        USED.clear()
-        reply = chat_json(sysmsg, user_prompt(chunk, en, ctx), temperature=0.1)
-        providers |= USED
-        apply(chunk, reply, fixed, stats)
+        user = user_prompt(chunk, en, ctx)
+        for attempt in range(RETRIES + 1):
+            USED.clear()
+            reply = chat_json(sysmsg, user, temperature=0.1)
+            providers |= USED
+            try: apply(chunk, reply, fixed, stats); break
+            except BadReply as e:
+                print(f"  batch {b // batch + 1}: malformed reply (attempt {attempt + 1}/{RETRIES + 1}): {e}",
+                      file=sys.stderr, flush=True)
+                if attempt == RETRIES:       # checkpoint stays at this batch; a later run resumes here
+                    raise RuntimeError(f"batch at cue {b}: no valid reply after {RETRIES + 1} attempts") from e
         part.update(next=b + len(chunk), fixed={str(k): v for k, v in fixed.items()},
                     rejected=stats["rejected"], providers=sorted(providers))
         save(p["partial"], part, compact=True)
