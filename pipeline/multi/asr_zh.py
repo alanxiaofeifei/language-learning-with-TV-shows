@@ -1,8 +1,10 @@
 """Mandarin ASR (faster-whisper) of the official audio -> YouTube-json3-shaped subs/<id>.zh-Hans.asr.json3.
 
 Usage: python pipeline/multi/asr_zh.py SHOW_ID WORKDIR [--only EP01,EP02|1-5] [--threads 8]
-                                       [--model large-v3-turbo] [--wait] [--force]
-For zhAsr shows (youtube-official uploads whose zh caption track is blank). Reads audio/<id>.m4a, writes one
+                                       [--model large-v3-turbo] [--wait] [--force] [--allow-whisper]
+Whisper path for youtube-official zh shows with zhAsr. Shows configured with "asr": "sensevoice" (huan-le-song:
+Whisper hallucinated on its BGM-heavy episodes) use asr_sensevoice.py instead; asr_zh.py refuses them unless
+--allow-whisper is given. Reads audio/<id>.m4a, writes one
 event per Whisper segment ({tStartMs, dDurationMs, segs:[{utf8}]}), atomically (tmp + rename), so an
 interrupted run resumes at the first episode without output. --wait polls for audio that is still downloading
 (missing or with a .part file) instead of skipping it. Next step: proofread_zh.py.
@@ -43,10 +45,13 @@ def main():
     ap.add_argument("--model", default="large-v3-turbo")
     ap.add_argument("--wait", action="store_true", help="wait for audio still downloading instead of skipping")
     ap.add_argument("--poll", type=float, default=20.0)
+    ap.add_argument("--allow-whisper", action="store_true", help='run even if the show sets "asr": "sensevoice"')
     ap.add_argument("--force", action="store_true"); a = ap.parse_args()
     c = cfg(a.show)
     if c["source"] != "youtube-official" or c["target"] != "zh" or not c.get("zhAsr"):
         sys.exit("asr_zh is for youtube-official zh shows with zhAsr")
+    if c.get("asr", "whisper") != "whisper" and not a.allow_whisper:
+        sys.exit(f"{a.show} uses asr={c['asr']}: run asr_sensevoice.py (or pass --allow-whisper)")
     todo = []; skipped = 0
     for ep in select(episodes(a.show, a.work), a.only):
         if os.path.exists(asr_path(a.work, ep["youtubeId"])) and not a.force: skipped += 1; continue

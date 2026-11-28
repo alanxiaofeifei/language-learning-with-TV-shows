@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline" / "multi"))
+import asr_sensevoice
 import asr_zh
 import proofread_zh
 from common import cfg, load, save
@@ -75,7 +76,7 @@ class Asr(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             w = Work(tmp)
             with open(os.path.join(tmp, "playlist.tsv"), "a", encoding="utf-8") as f: f.write("02\tvidB0000002\t2600\n")
-            with patch.object(sys, "argv", ["asr_zh.py", SHOW, tmp]), patch("builtins.print") as out:
+            with patch.object(sys, "argv", ["asr_zh.py", SHOW, tmp, "--allow-whisper"]), patch("builtins.print") as out:
                 asr_zh.main()                     # EP01 has ASR, EP02 has no audio: faster_whisper never imported
             self.assertEqual(json.loads(out.call_args_list[-1].args[0]), {"written": 0, "skipped": 1, "missing": 1})
             self.assertEqual(load(w.p["asr"])["events"][0]["segs"][0]["utf8"], "你好啊安迪")
@@ -83,6 +84,58 @@ class Asr(unittest.TestCase):
     def test_refuses_non_asr_show(self):
         with patch.object(sys, "argv", ["asr_zh.py", "dou-ting-hao", "/nonexistent"]), self.assertRaises(SystemExit):
             asr_zh.main()
+
+    def test_whisper_refused_for_sensevoice_show(self):
+        self.assertEqual(cfg(SHOW)["asr"], "sensevoice")
+        with patch.object(sys, "argv", ["asr_zh.py", SHOW, "/nonexistent"]), self.assertRaises(SystemExit) as cm:
+            asr_zh.main()
+        self.assertIn("asr_sensevoice.py", str(cm.exception.code))
+
+
+class SenseVoice(unittest.TestCase):
+    def test_same_output_path_and_skip_logic_without_loading_models(self):
+        self.assertEqual(asr_sensevoice.asr_path("/w", VID), os.path.join("/w", "subs", f"{VID}.zh-Hans.asr.json3"))
+        self.assertEqual(asr_sensevoice.asr_path("/w", VID), proofread_zh.paths("/w", VID)["asr"])
+        with TemporaryDirectory() as tmp:
+            w = Work(tmp)
+            with open(os.path.join(tmp, "playlist.tsv"), "a", encoding="utf-8") as f: f.write("02\tvidB0000002\t2600\n")
+            with patch.object(sys, "argv", ["asr_sensevoice.py", SHOW, tmp]), patch("builtins.print") as out, \
+                    patch.object(asr_sensevoice, "Models", side_effect=AssertionError("no model load expected")):
+                asr_sensevoice.main()
+            self.assertEqual(json.loads(out.call_args_list[-1].args[0]), {"written": 0, "skipped": 1, "missing": 1})
+
+    def test_writes_json3_with_stub_models(self):
+        class Fake:
+            def __init__(self, threads): pass
+            def transcribe(self, wav, batch):
+                return [(1000, 3000, "你好，安迪。今天开会吗？"), (5000, 6000, "好的")]
+        with TemporaryDirectory() as tmp:
+            w = Work(tmp); os.remove(w.p["asr"])
+            os.makedirs(os.path.join(tmp, "audio")); open(asr_sensevoice.audio_path(tmp, VID), "wb").close()
+            with patch.object(sys, "argv", ["asr_sensevoice.py", SHOW, tmp, "--threads", "2"]), patch("builtins.print") as out, \
+                    patch.object(asr_sensevoice, "Models", Fake), patch.object(asr_sensevoice, "decode", return_value=None):
+                asr_sensevoice.main()
+            self.assertEqual(json.loads(out.call_args_list[-1].args[0]), {"written": 1, "skipped": 0, "missing": 0})
+            d = load(w.p["asr"])
+            self.assertEqual(d["source"], "SenseVoiceSmall zh + fsmn-vad")
+            self.assertEqual([e["segs"][0]["utf8"] for e in d["events"]], ["你好，安迪。", "今天开会吗？", "好的"])
+            self.assertEqual([c["text"] for c in proofread_zh.read_cues(w.p["asr"])], ["你好，安迪。", "今天开会吗？", "好的"])
+
+    def test_refuses_non_asr_show_and_bad_batch(self):
+        for argv in (["x", "dou-ting-hao", "/nonexistent"], ["x", SHOW, "/nonexistent", "--batch", "0"]):
+            with patch.object(sys, "argv", argv), self.assertRaises(SystemExit), patch("sys.stderr"):
+                asr_sensevoice.main()
+
+    def test_to_simplified_and_local_model(self):
+        class T2S:
+            def convert(self, t): return t.replace("們", "们").replace("開會", "开会")
+        self.assertEqual(asr_sensevoice.to_simplified("我們開會", T2S()), "我们开会")
+        self.assertEqual(asr_sensevoice.to_simplified("", T2S()), "")
+        with TemporaryDirectory() as tmp:
+            self.assertIsNone(asr_sensevoice.local_model("iic/SenseVoiceSmall", tmp))
+            d = os.path.join(tmp, "models", "iic--SenseVoiceSmall", "snapshots", "master"); os.makedirs(d)
+            open(os.path.join(d, "config.yaml"), "w").close()
+            self.assertEqual(asr_sensevoice.local_model("iic/SenseVoiceSmall", tmp), d)
 
 
 class Proofread(unittest.TestCase):

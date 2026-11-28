@@ -1,7 +1,7 @@
 """LLM proofread of Mandarin ASR cues -> subs/<id>.zh-Hans.json3 (zhAsr shows).
 
 Usage: python pipeline/multi/proofread_zh.py SHOW_ID WORKDIR [--only EP01,EP02|1-5] [--batch 60] [--force]
-Reads subs/<id>.zh-Hans.asr.json3 (asr_zh.py) and the official English track subs/<id>.en.json3. Cues go to
+Reads subs/<id>.zh-Hans.asr.json3 (asr_sensevoice.py) and the official English track subs/<id>.en.json3. Cues go to
 pipeline/llm.py chat_json (subscription CLIs) in batches; each batch carries the English cues overlapping it in
 time, so the model can fix proper names and terms, remove ASR hallucinations (stray Latin letters, garbage,
 mechanical repeats, "subscribe" boilerplate) and fix punctuation. Cue count, order and timing are kept: the model
