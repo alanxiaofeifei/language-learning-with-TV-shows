@@ -115,3 +115,25 @@ test('tutorial links: zh and vi labels, routed inside the multi show', async () 
     ['#/zh/dou-ting-hao/vlc', 'VLC 怎么用'], ['#/zh/dou-ting-hao/download', '怎么下载视频'],
   ]);
 });
+
+test('Cantonese show: notes, labels and reader toggles (jp jyutping behaves like py pinyin)', () => {
+  for (const ui of UI_LANGS) {
+    for (const k of ['show.noteTvb', 'ep.noteYoutubeYue', 'show.longBlurbYue', 'langname.yue', 'langname.jp']) assert.ok(DICT[ui][k], ui + ' ' + k);
+  }
+  assert.match(DICT.zh['show.noteTvb'], /TVB Anywhere/); assert.match(DICT.zh['show.noteTvb'], /YouTube/);
+  assert.match(DICT.zh['ep.noteYoutubeYue'], /语音识别/); assert.match(DICT.zh['ep.noteYoutubeYue'], /官方书面中文/);
+  assert.match(DICT.zh['ep.noteYoutubeYue'], /机器翻译/);
+  const show = SHOWS['kai-xin-su-di'];
+  const alan = effectivePrefs();
+  const linh = effectivePrefs({ hideLangs: [], explainLang: 'vi' });
+  assert.deepEqual(readerLanguages(show, alan), ['yue', 'jp', 'zh']);
+  assert.deepEqual(readerLanguages(show, linh), ['yue', 'jp', 'zh', 'vi']);
+  assert.deepEqual(defaultToggles(show, alan), { yue: true, jp: true, zh: true });
+  assert.deepEqual(defaultToggles(show, linh), { yue: true, jp: true, vi: true });
+  assert.deepEqual(readerLanguages(show, { ...alan, hideLangs: ['vi', 'jp'] }), ['yue', 'zh'], 'jyutping can be hidden like any line');
+  assert.deepEqual(readerLanguages(SHOWS['huan-le-song'], alan), ['zh', 'py', 'en'], 'zh shows unchanged');
+  const card = { meaning_zh: '好不好', meaning_vi: 'được không', explain_zh: '正反问', explain_vi: 'câu hỏi' };
+  assert.equal(explainOf(show, card, alan).meaning, '好不好');
+  assert.equal(explainOf(show, card, linh).explain, 'câu hỏi');
+  assert.equal(explainOf(show, card, { ...linh, hideLangs: ['vi'] }).explain, '正反问');
+});
