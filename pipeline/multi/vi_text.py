@@ -24,8 +24,8 @@ MAX_CUE_MS = 10000       # a cue before a long silence stays on screen; as conte
 
 def auto_caption_cues(d):
     """json3 dict -> [{start, dur, text}] (ms). Drops the "\\n" append events, ends each cue where the next one starts
-    (the rolling window keeps two lines on screen, so durations overlap) and at most MAX_CUE_MS after its start, drops
-    exact repeats of the previous cue and strips words a cue repeats from the end of the previous one."""
+    (the rolling window keeps two lines on screen, so durations overlap) and at most MAX_CUE_MS after its start; while the
+    previous cue is still displayed, drops exact repeats of it and strips words a cue repeats from its end."""
     raw = []
     for ev in (d or {}).get("events", []) or []:
         if "segs" not in ev: continue
@@ -33,17 +33,17 @@ def auto_caption_cues(d):
         if not text: continue
         raw.append((int(ev.get("tStartMs", 0)), max(0, int(ev.get("dDurationMs", 0))), text))
     raw.sort(key=lambda r: r[0])
-    out = []
+    out = []; shown_until = None                # when the previous cue leaves the (rolling) screen
     for k, (s, dur, text) in enumerate(raw):
         end = s + min(dur, MAX_CUE_MS)
         if k + 1 < len(raw): end = min(end, max(s, raw[k + 1][0]))
-        if out:
+        if out and s <= shown_until:             # repeats only count while the previous cue is still displayed
             prev = out[-1]
             if text == prev["text"]:
-                prev["dur"] = max(prev["dur"], end - prev["start"]); continue
+                prev["dur"] = max(prev["dur"], end - prev["start"]); shown_until = max(shown_until, s + dur); continue
             n = _overlap(prev["text"], text)
             if n: text = " ".join(text.split(" ")[n:])
-        out.append({"start": s, "dur": end - s, "text": text})
+        out.append({"start": s, "dur": end - s, "text": text}); shown_until = s + dur
     return out
 
 # Whisper (large-v3 family) on Vietnamese audio often emits YouTube outro lines from its training data.
