@@ -138,8 +138,11 @@ def t2s_converter():
     return opencc.OpenCC("t2s")
 
 def ingest_yue(sub, t2s):
-    """-> (lines, stats) for one yueAsr episode; sub(lang) gives the json3 path."""
-    yue = cues(sub("yue")); off = cues(sub("zh-HK"), lambda raw: official_zh(raw, t2s))
+    """Return (lines, stats), or None if the official track has no usable cues."""
+    off = cues(sub("zh-HK"), lambda raw: official_zh(raw, t2s))
+    if not off:
+        return None
+    yue = cues(sub("yue"))
     lines = align_yue(yue, off)
     return lines, {"yue": len(yue), "zhHK": len(off), "noZh": sum(1 for L in lines if L["yue"] and not L["zh"]),
                    "zhOnly": sum(1 for L in lines if not L["yue"])}
@@ -158,7 +161,12 @@ def main():
         if yue:
             if not is_proofread(sub("yue")):
                 unproofread += 1; print("yue not proofread yet (run asr_yue.py + proofread_zh.py)", ep["code"], ep["youtubeId"], file=sys.stderr); continue
-            lines, st = ingest_yue(sub, t2s)
+            result = ingest_yue(sub, t2s)
+            if result is None:
+                missing += 1
+                print("no usable official zh-HK cues", ep["code"], ep["youtubeId"], file=sys.stderr)
+                continue
+            lines, st = result
             save(out, lines); done += 1
             print(f"{ep['code']}: yue={st['yue']} zh-HK={st['zhHK']} -> {len(lines)} lines ({st['noZh']} without official zh, "
                   f"{st['zhOnly']} zh only)", file=sys.stderr)
