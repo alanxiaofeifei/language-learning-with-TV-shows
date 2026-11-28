@@ -51,19 +51,32 @@ def _err(msg):
     print("llm", msg, file=sys.stderr, flush=True)
 
 
+_ESCAPE = re.compile(r'\\(["\\/bfnrt]|u[0-9a-fA-F]{4})|\\')
+
+
+def _loads_lenient(s):
+    """json.loads; on failure retry with every backslash that is not part of a valid JSON escape doubled
+    (models sometimes emit \\' or \\_ or a lone backslash), so it stays a literal character."""
+    try:
+        return json.loads(s)
+    except ValueError:
+        return json.loads(_ESCAPE.sub(lambda m: m.group(0) if m.group(1) else "\\\\", s))
+
+
 def extract_json(text):
-    """Parse a JSON object from model text: strips ``` fences, else takes the outermost {...}."""
+    """Parse a JSON object from model text: strips ``` fences, else takes the outermost {...}.
+    Invalid backslash escapes in the reply are repaired instead of failing the batch."""
     s = (text or "").strip()
     if s.startswith("```"):
         s = s.split("\n", 1)[1] if "\n" in s else s.strip("`")
         s = s.rsplit("```", 1)[0].strip()
     try:
-        out = json.loads(s)
+        out = _loads_lenient(s)
     except ValueError:
         a, b = s.find("{"), s.rfind("}")
         if a < 0 or b <= a:
             raise ValueError("no JSON object in reply")
-        out = json.loads(s[a:b + 1])
+        out = _loads_lenient(s[a:b + 1])
     if not isinstance(out, dict):
         raise ValueError("reply is not a JSON object")
     return out

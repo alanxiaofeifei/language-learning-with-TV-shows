@@ -258,3 +258,14 @@ class PaidFallback(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExtractJsonEscapes(unittest.TestCase):
+    def test_invalid_backslash_escapes_are_repaired(self):
+        from llm import extract_json
+        out = extract_json(r'{"a": "it\'s \_x \\ ok \n \u4e2d C:\dir"}')
+        self.assertEqual(out["a"], "it\\'s \\_x \\ ok \n 中 C:\\dir")
+
+    def test_valid_json_unchanged(self):
+        from llm import extract_json
+        self.assertEqual(extract_json('```json\n{"a": "b\\n\\"c\\""}\n```'), {"a": 'b\n"c"'})

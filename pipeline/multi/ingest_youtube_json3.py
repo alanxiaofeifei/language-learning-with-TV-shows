@@ -5,6 +5,9 @@ zh-Hans and vi share cue timing (joined by exact cue start; a vi cue with no exa
 to the line it overlaps most); en has its own timing and is attached the same way. Cues with no
 overlap (e.g. title cards) become their own lines. Cues whose text is empty after cleaning are dropped.
 Writes WORKDIR/gen/EPxx.lines.json = [{i,start,end,zh,py,vi,en}] (ms). Skips existing unless --force.
+zhAsr shows (official zh track blank): subs/<id>.zh-Hans.json3 must be proofread_zh.py output (it carries a
+"proofread" block); a missing or unproofread file (raw ASR, or the blank official track) skips the episode
+and is counted as "unproofread". These shows have no vi track; translate_lines.py fills vi afterwards.
 """
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +29,13 @@ def cues(path):
         start = int(ev.get("tStartMs", 0)); end = start + max(0, int(ev.get("dDurationMs", 0)))
         out.append({"start": start, "end": end, "text": text})
     return sorted(out, key=lambda c: (c["start"], c["end"]))
+
+def is_proofread(path):
+    """True if path is a json3 written by proofread_zh.py (has a "proofread" block)."""
+    if not os.path.exists(path): return False
+    try: d = json.load(open(path, encoding="utf-8"))
+    except ValueError: return False
+    return isinstance(d, dict) and isinstance(d.get("proofread"), dict)
 
 def pinyin(text):
     if not text: return ""
@@ -86,11 +96,13 @@ def main():
     ap.add_argument("--only"); ap.add_argument("--force", action="store_true"); a = ap.parse_args()
     c = cfg(a.show)
     if c["source"] != "youtube-official": sys.exit("ingest_youtube_json3 is for youtube-official shows")
-    gen = gen_dir(a.work); done = skipped = missing = 0
+    gen = gen_dir(a.work); done = skipped = missing = unproofread = 0
     for ep in select(episodes(a.show, a.work), a.only):
         out = os.path.join(gen, ep["code"] + ".lines.json")
         if os.path.exists(out) and not a.force: skipped += 1; continue
         sub = lambda lang: os.path.join(a.work, "subs", f"{ep['youtubeId']}.{lang}.json3")
+        if c.get("zhAsr") and not is_proofread(sub("zh-Hans")):
+            unproofread += 1; print("zh not proofread yet (run asr_sensevoice.py + proofread_zh.py)", ep["code"], ep["youtubeId"], file=sys.stderr); continue
         zh, vi, en = cues(sub("zh-Hans")), cues(sub("vi")), cues(sub("en"))
         if not zh and not vi:
             missing += 1; print("no subs yet", ep["code"], ep["youtubeId"], file=sys.stderr); continue
@@ -98,6 +110,8 @@ def main():
         save(out, lines)
         done += 1
         print(f"{ep['code']}: zh={len(zh)} vi={len(vi)} en={len(en)} -> {len(lines)} lines", file=sys.stderr)
-    print(json.dumps({"written": done, "skipped": skipped, "missing": missing}))
+    out = {"written": done, "skipped": skipped, "missing": missing}
+    if c.get("zhAsr"): out["unproofread"] = unproofread
+    print(json.dumps(out))
 
 if __name__ == "__main__": main()

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SHOWS } from '../site/lib/catalog.js';
 import { buildShowDays, watchDays, nextShowDay, SHORT_WEEKS, LONG_OUTLINES, SHORT_DAYS } from '../site/lib/show-curriculum.js';
 
-for (const n of [46, 48, 82, 100, 1, 8, 17, 22, 23, 11, 5, 12]) {
+for (const n of [46, 48, 42, 82, 100, 1, 8, 17, 22, 23, 11, 5, 12]) {
   test(`short track for ${n} episodes: 84 days, each episode watched exactly once, in order`, () => {
     const days = buildShowDays(n);
     assert.equal(days.length, SHORT_DAYS);
@@ -49,7 +49,11 @@ test('weekly themes and long outlines exist in zh and vi for multi-show language
   assert.equal(es.at(-1).status, 'planned');
   assert.ok(es.at(-1).show && es.at(-1).showVi);
   assert.equal(new Set(SHORT_WEEKS.es.map((w) => w.zh[0])).size, 12, 'distinct Spanish week themes');
-  assert.deepEqual(LONG_OUTLINES.zh.map((s) => s.show), ['都挺好', '欢乐颂 1', '我们与恶的距离']);
+  const zh = LONG_OUTLINES.zh;
+  assert.deepEqual(zh.map((s) => s.show), ['欢乐颂 1', '都挺好', '我们与恶的距离']);
+  assert.deepEqual(zh.map((s) => s.showId || null), ['huan-le-song', 'dou-ting-hao', null], '欢乐颂 is the zh long-track core');
+  assert.deepEqual(zh.map((s) => s.status), ['now', 'now', 'planned']);
+  for (const s of zh.filter((x) => x.showId)) assert.equal(SHOWS[s.showId].language, 'zh');
   for (const { show, showId, status } of LONG_OUTLINES.en) {
     assert.equal(SHOWS[showId].titleNative, show);
     assert.equal(status, 'now');

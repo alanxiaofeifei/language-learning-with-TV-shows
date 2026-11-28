@@ -1,8 +1,9 @@
-"""Fill missing translations in gen/<CODE>.lines.json with the LLM (DeepSeek primary, GLM fallback).
+"""Fill missing translations in gen/<CODE>.lines.json with the LLM (pipeline/llm.py: subscription CLIs).
 
 Usage: python pipeline/multi/translate_lines.py SHOW_ID WORKDIR [--only S01E01] [--langs zh,vi] [--batch 80]
 Only lines missing a target field are sent; the file is saved after every batch, so re-runs resume
 (idempotent per episode). Usage is appended to $LLM_USAGE_LOG if set. Keys come from env only.
+Chinese sources (huan-le-song: --langs vi) get the official English cue of each line as context.
 """
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,10 +20,19 @@ def system(c, langs):
     source = c["target"]
     title = c["title"].get(source) if source in SOURCE_NAMES else c["title"]["en"]
     label = SOURCE_NAMES.get(source, "")
-    names = "原名" if label else "英文原名"
+    names = "保留原名" if label else "保留英文原名"
+    if source == "zh":           # Chinese drama: Hán-Việt names in Vietnamese; English-named characters keep them
+        label, names = "中文", "越南语里用汉越音（如 樊胜美 → Phàn Thắng Mỹ），本来用英文名的人物（如 安迪 → Andy）用英文名"
+        if "en" in c["langs"]: names += "；行尾〔英文〕是官方英文字幕，只作理解参考，不要输出"
     return (f"你是影视字幕译者。剧集：{title}（{c['title']['zh']}）。把每行{label}字幕译成：{want}。"
-            f"要求：逐行对应、不合并不拆分；保留语气和笑点，俚语按意思译；人名保留{names}；[声音描述] 也简短翻译并保留方括号。"
+            f"要求：逐行对应、不合并不拆分；保留语气和笑点，俚语按意思译；人名{names}；[声音描述] 也简短翻译并保留方括号。"
             f"只输出 JSON：{{\"t\":[[行号, {', '.join(json.dumps(k) for k in langs)}], ...]}}，每个输入行一项。")
+
+def line(L, src, c):
+    """One prompt row; Chinese sources add the official English cue as context when present."""
+    row = f"{L['i']}: {L[src]}"
+    if src == "zh" and "en" in c["langs"] and L.get("en"): row += f"  〔英文：{L['en']}〕"
+    return row
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("show"); ap.add_argument("work")
@@ -46,7 +56,7 @@ def main():
             first = chunk[0]["i"]
             ctx = [by_i[j][src] for j in range(max(0, first - 4), first) if j in by_i]
             user = (("上文（仅供理解，不要输出）：\n" + "\n".join(ctx) + "\n\n") if ctx else "") + \
-                   "字幕：\n" + "\n".join(f"{L['i']}: {L[src]}" for L in chunk)
+                   "字幕：\n" + "\n".join(line(L, src, c) for L in chunk)
             got = chat_json(system(c, langs), user, temperature=0.3).get("t", []); run_used |= USED
             n = 0
             for row in got:

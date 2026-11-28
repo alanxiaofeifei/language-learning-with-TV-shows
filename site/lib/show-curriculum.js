@@ -124,11 +124,11 @@ export const SHORT_WEEKS = {
 // Long-track outlines: short, human-readable stages. Available shows link to their short tracks.
 export const LONG_OUTLINES = {
   zh: [
-    { show: "都挺好", status: "now", span: { zh: "第 1 年", vi: "Năm 1" },
-      goal: { zh: "家庭剧打底：日常口语、称谓、吵架与和解；HSK 4–5 词汇在语境里吃透。", vi: "Nền tảng bằng phim gia đình: khẩu ngữ hằng ngày, xưng hô, cãi vã và làm hòa; nắm chắc từ vựng HSK 4–5 trong ngữ cảnh." } },
-    { show: "欢乐颂 1", status: "planned", span: { zh: "第 2 年", vi: "Năm 2" },
-      goal: { zh: "都市职场与合租：职场用语、会议、谈判；向 HSK 6 推进。", vi: "Công sở đô thị và ở ghép: từ ngữ công sở, họp, đàm phán; tiến tới HSK 6." } },
-    { show: "我们与恶的距离", status: "planned", span: { zh: "第 3 年 · 台湾模块", vi: "Năm 3 · học phần Đài Loan" },
+    { show: "欢乐颂 1", showId: "huan-le-song", status: "now", span: { zh: "第 1–2 年 · 核心课程", vi: "Năm 1–2 · chương trình chính" },
+      goal: { zh: "都市职场与合租：职场用语、会议、谈判、投资与恋爱话题；HSK 5 词汇在语境里吃透，向 HSK 6 推进。", vi: "Công sở đô thị và ở ghép: từ ngữ công sở, họp, đàm phán, đầu tư và chuyện tình cảm; nắm chắc từ vựng HSK 5 trong ngữ cảnh, tiến tới HSK 6." } },
+    { show: "都挺好", showId: "dou-ting-hao", status: "now", span: { zh: "第 3 年 · 家庭剧模块", vi: "Năm 3 · học phần phim gia đình" },
+      goal: { zh: "家庭剧补足：日常口语、亲属称谓、吵架与和解、养老和房产话题；巩固 HSK 4–6。", vi: "Bổ sung bằng phim gia đình: khẩu ngữ hằng ngày, xưng hô họ hàng, cãi vã và làm hòa, chuyện dưỡng già và nhà đất; củng cố HSK 4–6." } },
+    { show: "我们与恶的距离", status: "planned", span: { zh: "第 4 年 · 台湾模块", vi: "Năm 4 · học phần Đài Loan" },
       goal: { zh: "台湾国语与用语差异、繁体字阅读、新闻和社会议题词汇；HSK 7–9 方向。", vi: "Tiếng Quốc ngữ Đài Loan và khác biệt từ ngữ, đọc chữ phồn thể, từ vựng tin tức và vấn đề xã hội; hướng HSK 7–9." } },
   ],
   en: [
