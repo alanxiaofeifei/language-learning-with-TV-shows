@@ -10,7 +10,7 @@ test('catalog: vi, zh, en, fr, ja, es ready; yue placeholder with planned picks'
   const ready = LANGUAGES.filter((l) => l.status === 'ready').map((l) => l.id);
   assert.deepEqual(ready, ['vi', 'zh', 'en', 'fr', 'ja', 'es']);
   assert.deepEqual(languageById('vi').shows, ['ve-nha-di-con']);
-  assert.deepEqual(languageById('zh').shows, ['dou-ting-hao']);
+  assert.deepEqual(languageById('zh').shows, ['dou-ting-hao', 'huan-le-song']);
   assert.deepEqual(languageById('en').shows, ['friends', 'seinfeld', 'silicon-valley', 'desperate-housewives']);
   for (const lang of LANGUAGES.filter((l) => l.status === 'coming')) {
     assert.equal(lang.shows.length, 0);
@@ -28,7 +28,7 @@ test('catalog: vi, zh, en, fr, ja, es ready; yue placeholder with planned picks'
   assert.match(languageById('es').variant, /墨西哥/);
   assert.match(titles('yue'), /愛·回家之開心速遞/);
   assert.deepEqual(languageById('en').planned, []);
-  assert.match(titles('zh'), /欢乐颂/); assert.match(titles('zh'), /我们与恶的距离/);
+  assert.doesNotMatch(titles('zh'), /欢乐颂/); assert.match(titles('zh'), /我们与恶的距离/);
   assert.match(titles('vi'), /Gạo nếp gạo tẻ/);
   assert.equal(SHOWS[DEFAULT_SHOW].language, 'vi');
   assert.equal(SHOWS[DEFAULT_SHOW].dataBase, '/private/data');
@@ -44,6 +44,26 @@ test('new shows have their own private data base and source types', () => {
   assert.equal(fr.language, 'en'); assert.equal(fr.source, 'text-only'); assert.equal(fr.episodes, 48);
   assert.equal(fr.dataBase, '/private/shows/friends'); assert.equal(fr.watch.url, 'https://www.hbomax.com/');
   assert.ok(isMultiShow('friends') && isMultiShow('dou-ting-hao') && !isMultiShow('ve-nha-di-con'));
+});
+
+test('huan-le-song: youtube-official zh show from a licensed distributor channel, ASR zh', () => {
+  const s = SHOWS['huan-le-song'];
+  assert.ok(isMultiShow('huan-le-song'));
+  assert.equal(s.language, 'zh'); assert.equal(s.source, 'youtube-official'); assert.equal(s.episodes, 42);
+  assert.equal(s.year, '2016'); assert.equal(s.titleNative, '欢乐颂'); assert.equal(s.titleEn, 'Ode to Joy');
+  assert.equal(s.channel, '大劇獨播MZTV'); assert.ok(s.channelVi);
+  assert.equal(s.playlist, 'PLkvG4EWPDB0lfkMGmz15BSt3I6O_8Dmki');
+  assert.equal(s.distributor, true, 'licensed-distributor note, not an official production-company upload');
+  assert.equal(s.zhAsr, true);
+  assert.equal(SHOWS['dou-ting-hao'].distributor, undefined); assert.equal(SHOWS['dou-ting-hao'].zhAsr, undefined);
+  assert.deepEqual(s.langs, ['zh', 'py', 'vi', 'en']);
+  assert.equal(s.dataBase, '/private/shows/huan-le-song'); assert.equal(s.publicBase, '/shows/huan-le-song');
+  assert.deepEqual(s.tracks, ['short', 'long']);
+  for (const [hash, page] of [['#/zh/huan-le-song', 'show'], ['#/zh/huan-le-song/long', 'track'], ['#/zh/huan-le-song/ep/42', 'ep'],
+    ['#/zh/huan-le-song/short/day/84', 'day'], ['#/zh/huan-le-song/vlc', 'vlc']]) {
+    const r = matchRoute(hash); assert.equal(r.page, page, hash); assert.equal(r.show, 'huan-le-song');
+  }
+  assert.equal(matchRoute('#/en/huan-le-song').page, 'notfound');
 });
 
 for (const [id, count, year] of [
@@ -185,7 +205,7 @@ test('legacy hashes alias to the Vietnamese show and unknown routes 404', () => 
 });
 
 test('multi shows keep language/show context on tutorial routes', () => {
-  for (const id of ['friends', 'dou-ting-hao', 'desperate-housewives', 'club-de-cuervos']) {
+  for (const id of ['friends', 'dou-ting-hao', 'huan-le-song', 'desperate-housewives', 'club-de-cuervos']) {
     const lang = SHOWS[id].language;
     for (const page of ['vlc', 'download']) {
       const url = href({ page, lang, show: id });

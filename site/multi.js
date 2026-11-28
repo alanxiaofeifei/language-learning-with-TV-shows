@@ -101,9 +101,9 @@ const tutorialButtons = (show) => tutorialLinks(show).map((l) => h("a", { class:
 function watchPanel(show) {
   if (isYt(show)) {
     return h("section", { class: "panel notice reveal" },
-      h("p", {}, t("show.officialNote", { channel: channelName(show) || "YouTube" })),
+      h("p", {}, t(show.distributor ? "show.licensedNote" : "show.officialNote", { channel: channelName(show) || "YouTube" })),
       h("div", { class: "actions" },
-        show.playlist ? h("a", { class: "btn", href: `https://www.youtube.com/playlist?list=${show.playlist}`, target: "_blank", rel: "noopener" }, t("show.playlist")) : null,
+        show.playlist ? h("a", { class: "btn", href: `https://www.youtube.com/playlist?list=${show.playlist}`, target: "_blank", rel: "noopener" }, t(show.distributor ? "show.playlistLicensed" : "show.playlist")) : null,
         ...tutorialButtons(show)));
   }
   return h("section", { class: "panel notice reveal" },
@@ -175,7 +175,7 @@ function phraseCard(show, p, ep) {
 
 // ---- views ----
 // Languages with several ready shows get a written long-track summary instead of "this show, then {next}".
-const LONG_BLURB = { en: "show.longBlurbEn", es: "show.longBlurbEs" };
+const LONG_BLURB = { zh: "show.longBlurbZh", en: "show.longBlurbEn", es: "show.longBlurbEs" };
 async function viewShow(show) {
   const st = store(show.id);
   await Promise.all([loadPublic(show), loadIndex(show)]);
@@ -288,7 +288,7 @@ async function viewEp(show, n) {
   }
   applyToggles();
   out.push(h("section", { class: "panel reveal" }, h("h2", {}, t("ep.transcript")),
-    h("p", { class: "muted" }, isYt(show) ? t("ep.noteYoutube") : `${t("ep.noteText")} ${t("show.timesApprox")}`), toggles, list));
+    h("p", { class: "muted" }, isYt(show) ? t(show.zhAsr ? "ep.noteYoutubeAsr" : "ep.noteYoutube") : `${t("ep.noteText")} ${t("show.timesApprox")}`), toggles, list));
   out.push(nav);
   return out;
 }

@@ -27,6 +27,13 @@ test('i18n: t() switches language, fills vars, falls back to zh', () => {
   assert.equal(t('nav.today'), '今天'); assert.equal(pick({ zh: '中' }, 'vi'), '中');
 });
 
+test('licensed-distributor and ASR notes exist in both UI languages', () => {
+  assert.match(DICT.zh['show.licensedNote'], /正版授权/); assert.match(DICT.zh['show.licensedNote'], /不是出品方/);
+  assert.match(DICT.vi['show.licensedNote'], /bản quyền/); assert.match(DICT.vi['show.licensedNote'], /không phải kênh chính thức/);
+  assert.match(DICT.zh['ep.noteYoutubeAsr'], /语音识别/); assert.match(DICT.vi['ep.noteYoutubeAsr'], /nhận dạng giọng nói/);
+  assert.match(DICT.zh['show.longBlurbZh'], /欢乐颂/);
+});
+
 test('text-only transcript note describes original subtitles in both UI languages', () => {
   assert.match(DICT.zh['ep.noteText'], /^原文字幕/);
   assert.match(DICT.vi['ep.noteText'], /^Phụ đề gốc/);
@@ -82,6 +89,10 @@ test('reader preferences hide Vietnamese translations and preserve target langua
   assert.equal(DICT.zh['langname.es'], '西班牙语'); assert.equal(DICT.vi['langname.es'], 'Tây Ban Nha');
   assert.match(DICT.zh['show.longBlurbEs'], /La casa de las flores/);
   assert.deepEqual(readerLanguages(SHOWS['ve-nha-di-con'], alan, ['vi', 'zh']), ['vi', 'zh']);
+  // 欢乐颂: Linh sees zh+py+vi+en; Alan's default hides the machine-translated vi.
+  const hls = SHOWS['huan-le-song'];
+  assert.deepEqual(readerLanguages(hls, linh), ['zh', 'py', 'vi', 'en']);
+  assert.deepEqual(readerLanguages(hls, alan), ['zh', 'py', 'en']);
 
   const card = { meaning_vi: 'vi meaning', explain_vi: 'vi explanation', usage_vi: 'vi usage', explain_zh: 'zh explanation' };
   assert.deepEqual(explainOf(show, card, { ...alan, explainLang: 'vi' }), { meaning: '', explain: 'zh explanation', usage: '' });

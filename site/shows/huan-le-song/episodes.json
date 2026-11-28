@@ -1,0 +1,258 @@
+{
+ "show": "huan-le-song",
+ "source": "youtube-official",
+ "episodes": [
+  {
+   "n": 1,
+   "code": "EP01",
+   "youtubeId": "4wGpu56WQGQ",
+   "duration": 2589
+  },
+  {
+   "n": 2,
+   "code": "EP02",
+   "youtubeId": "2PN5IIEViu8",
+   "duration": 2585
+  },
+  {
+   "n": 3,
+   "code": "EP03",
+   "youtubeId": "aocYkY49_bs",
+   "duration": 2601
+  },
+  {
+   "n": 4,
+   "code": "EP04",
+   "youtubeId": "qOxQPcW0YyE",
+   "duration": 2586
+  },
+  {
+   "n": 5,
+   "code": "EP05",
+   "youtubeId": "8fKoldIlxyQ",
+   "duration": 2601
+  },
+  {
+   "n": 6,
+   "code": "EP06",
+   "youtubeId": "Q7NK-oj8HL8",
+   "duration": 2601
+  },
+  {
+   "n": 7,
+   "code": "EP07",
+   "youtubeId": "O9De_Nh8dII",
+   "duration": 2601
+  },
+  {
+   "n": 8,
+   "code": "EP08",
+   "youtubeId": "EF2GlpAjXmE",
+   "duration": 2600
+  },
+  {
+   "n": 9,
+   "code": "EP09",
+   "youtubeId": "wpBVh3WOCQc",
+   "duration": 2583
+  },
+  {
+   "n": 10,
+   "code": "EP10",
+   "youtubeId": "vhYRspZXj3k",
+   "duration": 2583
+  },
+  {
+   "n": 11,
+   "code": "EP11",
+   "youtubeId": "bS2ZJvYjovk",
+   "duration": 2601
+  },
+  {
+   "n": 12,
+   "code": "EP12",
+   "youtubeId": "6vb6ZErc34k",
+   "duration": 2608
+  },
+  {
+   "n": 13,
+   "code": "EP13",
+   "youtubeId": "3Ii2nM3zJAQ",
+   "duration": 2608
+  },
+  {
+   "n": 14,
+   "code": "EP14",
+   "youtubeId": "hZye133IRag",
+   "duration": 2605
+  },
+  {
+   "n": 15,
+   "code": "EP15",
+   "youtubeId": "W6Y1Zd35m1w",
+   "duration": 2608
+  },
+  {
+   "n": 16,
+   "code": "EP16",
+   "youtubeId": "5FpP79TFBvU",
+   "duration": 2598
+  },
+  {
+   "n": 17,
+   "code": "EP17",
+   "youtubeId": "isBZatIR3_4",
+   "duration": 2598
+  },
+  {
+   "n": 18,
+   "code": "EP18",
+   "youtubeId": "82kFaZQaVwo",
+   "duration": 2580
+  },
+  {
+   "n": 19,
+   "code": "EP19",
+   "youtubeId": "l6uotQ7IJos",
+   "duration": 2601
+  },
+  {
+   "n": 20,
+   "code": "EP20",
+   "youtubeId": "WVnlWIgzD30",
+   "duration": 2588
+  },
+  {
+   "n": 21,
+   "code": "EP21",
+   "youtubeId": "LmrmQdHbQ4U",
+   "duration": 2572
+  },
+  {
+   "n": 22,
+   "code": "EP22",
+   "youtubeId": "FHk1WZcWVRI",
+   "duration": 2589
+  },
+  {
+   "n": 23,
+   "code": "EP23",
+   "youtubeId": "nUaKE9bhw1g",
+   "duration": 2589
+  },
+  {
+   "n": 24,
+   "code": "EP24",
+   "youtubeId": "wnbzv039cmY",
+   "duration": 2589
+  },
+  {
+   "n": 25,
+   "code": "EP25",
+   "youtubeId": "DoaFTe1tW4k",
+   "duration": 2589
+  },
+  {
+   "n": 26,
+   "code": "EP26",
+   "youtubeId": "2zaMkjlZpFE",
+   "duration": 2576
+  },
+  {
+   "n": 27,
+   "code": "EP27",
+   "youtubeId": "MsYvyPVEfIY",
+   "duration": 2589
+  },
+  {
+   "n": 28,
+   "code": "EP28",
+   "youtubeId": "Rmb67iyHaNU",
+   "duration": 2582
+  },
+  {
+   "n": 29,
+   "code": "EP29",
+   "youtubeId": "9_uKzGHtgxw",
+   "duration": 2589
+  },
+  {
+   "n": 30,
+   "code": "EP30",
+   "youtubeId": "2hsdPfhljFM",
+   "duration": 2589
+  },
+  {
+   "n": 31,
+   "code": "EP31",
+   "youtubeId": "yD0NWOIqe-8",
+   "duration": 2585
+  },
+  {
+   "n": 32,
+   "code": "EP32",
+   "youtubeId": "I_yVO66IHK8",
+   "duration": 2582
+  },
+  {
+   "n": 33,
+   "code": "EP33",
+   "youtubeId": "aafl4u2lngE",
+   "duration": 2529
+  },
+  {
+   "n": 34,
+   "code": "EP34",
+   "youtubeId": "2iG0f71fTj4",
+   "duration": 2582
+  },
+  {
+   "n": 35,
+   "code": "EP35",
+   "youtubeId": "SB4KzLwTdEE",
+   "duration": 2582
+  },
+  {
+   "n": 36,
+   "code": "EP36",
+   "youtubeId": "jSP-s_xqUO0",
+   "duration": 2582
+  },
+  {
+   "n": 37,
+   "code": "EP37",
+   "youtubeId": "x3tzf4SY9uY",
+   "duration": 2556
+  },
+  {
+   "n": 38,
+   "code": "EP38",
+   "youtubeId": "7u418jqFh4c",
+   "duration": 2556
+  },
+  {
+   "n": 39,
+   "code": "EP39",
+   "youtubeId": "V_6nN4aPxvI",
+   "duration": 2581
+  },
+  {
+   "n": 40,
+   "code": "EP40",
+   "youtubeId": "nTTJ-cBqX2Q",
+   "duration": 2582
+  },
+  {
+   "n": 41,
+   "code": "EP41",
+   "youtubeId": "3IM7uZ8O3Xw",
+   "duration": 2578
+  },
+  {
+   "n": 42,
+   "code": "EP42",
+   "youtubeId": "TOXyR9JxC5k",
+   "duration": 2561
+  }
+ ]
+}
