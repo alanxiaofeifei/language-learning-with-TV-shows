@@ -72,12 +72,12 @@ def main():
             user = (("上文（仅供理解，不要输出）：\n" + "\n".join(ctx) + "\n\n") if ctx else "") + \
                    "字幕：\n" + "\n".join(line(L, src, c) for L in chunk)
             got = chat_json(system(c, langs), user, temperature=0.3).get("t", []); run_used |= USED
-            n = 0
+            n = 0; sent = {L["i"] for L in chunk}
             for row in got:
                 if not isinstance(row, list) or len(row) < 1 + len(langs): continue
                 try: i = int(row[0])
                 except (TypeError, ValueError): continue
-                if i not in by_i: continue
+                if i not in sent: continue          # only lines of this batch (never one with no source text)
                 for k, v in zip(langs, row[1:]):
                     if isinstance(v, str) and v.strip() and not by_i[i].get(k): by_i[i][k] = clean(v) or v.strip(); n += 1
             save(path, lines); total += n
