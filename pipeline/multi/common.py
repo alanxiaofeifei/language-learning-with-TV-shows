@@ -2,6 +2,8 @@
 
 WORKDIR layout (outside Git, e.g. /workspace/tvshows-work/multi/dtt):
   youtube-official: playlist.tsv (idx, youtubeId, durationSec), subs/<id>.{zh-Hans,vi,en}.json3, audio/<id>.m4a
+                    (zhAsr shows: subs/<id>.zh-Hans.asr.json3 from asr_zh.py, proofread by proofread_zh.py into
+                    subs/<id>.zh-Hans.json3; the official zh track of these uploads is blank)
   text-only:        srt/SxxEyy.<target>.srt, episodes.json (optional titles)
   gen/<CODE>.lines.json, gen/<CODE>.phrases.json, gen/<CODE>.meta.json, gen/clips/<CODE>/*.mp3
 """
@@ -22,6 +24,24 @@ SHOWS = {
         "title": {"zh": "都挺好", "en": "All is Well"},
         "srtPrefix": "DouTingHao",
         "audience": "学习者是越南语母语者，中文已有工作水平，正在备考 HSK。越南语解释最重要，要准确、自然（北越用语）；中文解释可以很短。",
+    },
+    "huan-le-song": {
+        # Licensed distributor channel 大劇獨播MZTV (not the production company's own channel), playlist
+        # PLkvG4EWPDB0lfkMGmz15BSt3I6O_8Dmki (未刪減版, 42 eps). Its zh caption track is timing only, so zh comes
+        # from our ASR + LLM proofread (zhAsr); en is the official human track; vi is machine-translated.
+        "source": "youtube-official",
+        "zhAsr": True,
+        "target": "zh",
+        "langs": ["zh", "py", "vi", "en"],
+        "translate": ["vi"],                  # no vi track: translate_lines.py --langs vi
+        "explainLangs": ["zh", "vi"],
+        "level": "HSK",
+        "title": {"zh": "欢乐颂", "en": "Ode to Joy"},
+        "srtPrefix": "HuanLeSong",
+        # Proofreading hint only (main characters and places); the official English track is the main reference.
+        "names": ["安迪", "樊胜美", "曲筱绡", "关雎尔", "邱莹莹", "谭宗明", "奇点", "包奕凡", "赵启平", "王柏川",
+                  "应勤", "魏渭", "欢乐颂小区", "2202"],
+        "audience": "学习者是越南语母语者，中文已有工作水平，正在备考 HSK。重点是都市现代剧词汇：职场、金融投资、合租、恋爱与家庭、上海都市生活。越南语解释最重要，要准确、自然（北越用语）；中文解释可以很短。",
     },
     "friends": {
         "source": "text-only",
