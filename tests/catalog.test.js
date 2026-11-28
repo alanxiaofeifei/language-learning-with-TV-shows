@@ -9,7 +9,7 @@ test('catalog: vi, zh, en, fr, ja, es, yue ready', () => {
   assert.deepEqual(LANGUAGES.map((l) => l.id), ['vi', 'zh', 'en', 'fr', 'ja', 'es', 'yue']);
   const ready = LANGUAGES.filter((l) => l.status === 'ready').map((l) => l.id);
   assert.deepEqual(ready, ['vi', 'zh', 'en', 'fr', 'ja', 'es', 'yue']);
-  assert.deepEqual(languageById('vi').shows, ['ve-nha-di-con']);
+  assert.deepEqual(languageById('vi').shows, ['ve-nha-di-con', 'gao-nep-gao-te']);
   assert.deepEqual(languageById('zh').shows, ['dou-ting-hao', 'huan-le-song']);
   assert.deepEqual(languageById('en').shows, ['friends', 'seinfeld', 'silicon-valley', 'desperate-housewives']);
   for (const lang of LANGUAGES.filter((l) => l.status === 'coming')) {
@@ -30,7 +30,7 @@ test('catalog: vi, zh, en, fr, ja, es, yue ready', () => {
   assert.doesNotMatch(titles('yue'), /愛·回家之開心速遞/);
   assert.deepEqual(languageById('en').planned, []);
   assert.doesNotMatch(titles('zh'), /欢乐颂/); assert.match(titles('zh'), /我们与恶的距离/);
-  assert.match(titles('vi'), /Gạo nếp gạo tẻ/);
+  assert.deepEqual(languageById('vi').planned, [], 'Gạo nếp gạo tẻ is a real show now');
   assert.equal(SHOWS[DEFAULT_SHOW].language, 'vi');
   assert.equal(SHOWS[DEFAULT_SHOW].dataBase, '/private/data');
   assert.deepEqual(SHOWS[DEFAULT_SHOW].tracks, ['short', 'long']);

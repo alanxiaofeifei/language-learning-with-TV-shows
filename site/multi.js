@@ -89,6 +89,10 @@ export const READINGS = ["py", "jp", "reading"];
 const LANG_ATTR = { py: "zh-Latn-pinyin", jp: "yue-Latn-jyutping", reading: "ja-Hira", yue: "zh-HK" };
 export const langAttr = (k) => LANG_ATTR[k] || k;
 const readingOf = (p) => p.py || p.jp || p.reading;
+// Episode-page note on where each line comes from (official track, our ASR + AI proofread, machine translation).
+export function ytNoteKey(show) {
+  return show.viAsr ? "ep.noteYoutubeVi" : show.yueAsr ? "ep.noteYoutubeYue" : show.zhAsr ? "ep.noteYoutubeAsr" : "ep.noteYoutube";
+}
 function epLabel(show, e) {
   return isYt(show) ? t("ep.title", { n: e.n }) : `${e.code}${e.title ? " · " + e.title : ""}`;
 }
@@ -182,7 +186,7 @@ function phraseCard(show, p, ep) {
 
 // ---- views ----
 // Languages with several ready shows get a written long-track summary instead of "this show, then {next}".
-const LONG_BLURB = { zh: "show.longBlurbZh", en: "show.longBlurbEn", es: "show.longBlurbEs", yue: "show.longBlurbYue" };
+const LONG_BLURB = { zh: "show.longBlurbZh", en: "show.longBlurbEn", es: "show.longBlurbEs", yue: "show.longBlurbYue", vi: "show.longBlurbVi" };
 async function viewShow(show) {
   const st = store(show.id);
   await Promise.all([loadPublic(show), loadIndex(show)]);
@@ -275,7 +279,8 @@ async function viewEp(show, n) {
   const prefs = env.prefs();
   const langs = readerLanguages(show, prefs, data.langs || show.langs);
   const tog = { ...defaultToggles(show, prefs, langs), ...(st.toggles || {}) };
-  const list = h("ol", { class: "transcript multi" });
+  // target-<lang> lets CSS keep the target line prominent when it is a language that is usually a translation (vi).
+  const list = h("ol", { class: "transcript multi target-" + show.language });
   const applyToggles = () => {
     langs.forEach((k) => list.classList.toggle("hide-" + k, !tog[k]));
     for (const li of list.children) li.hidden = !li.dataset.langs.split(" ").some((k) => tog[k]);
@@ -294,7 +299,7 @@ async function viewEp(show, n) {
   }
   applyToggles();
   out.push(h("section", { class: "panel reveal" }, h("h2", {}, t("ep.transcript")),
-    h("p", { class: "muted" }, isYt(show) ? t(show.yueAsr ? "ep.noteYoutubeYue" : show.zhAsr ? "ep.noteYoutubeAsr" : "ep.noteYoutube") : `${t("ep.noteText")} ${t("show.timesApprox")}`), toggles, list));
+    h("p", { class: "muted" }, isYt(show) ? t(ytNoteKey(show)) : `${t("ep.noteText")} ${t("show.timesApprox")}`), toggles, list));
   out.push(nav);
   return out;
 }

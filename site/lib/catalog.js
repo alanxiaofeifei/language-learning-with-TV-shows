@@ -8,11 +8,11 @@ export const LANGUAGES = [
     nameZh: "越南语",
     nameVi: "Tiếng Việt",
     nameNative: "Tiếng Việt",
-    variant: "北越 · 河内口音",
-    variantVi: "Miền Bắc · giọng Hà Nội",
+    variant: "北越河内口音为主，含南越模块",
+    variantVi: "Chủ yếu giọng Bắc (Hà Nội), có học phần giọng miền Nam",
     status: "ready",
-    shows: ["ve-nha-di-con"],
-    planned: [{ track: "long", title: "Gạo nếp gạo tẻ", noteZh: "长期加选：南越口音", noteVi: "Bổ sung dài hạn: giọng miền Nam" }],
+    shows: ["ve-nha-di-con", "gao-nep-gao-te"],
+    planned: [],
   },
   {
     id: "zh",
@@ -100,6 +100,32 @@ export const SHOWS = {
     mark: "Về",
     dataBase: "/private/data",
     parts: 82,
+    tracks: ["short", "long"],
+  },
+  // Vietnamese long-track add-on (Southern / Nam bộ accent); Về nhà đi con stays the short-track pick and the
+  // Northern core. Uploads come from "Búp Phê Phim", VieON's promotion channel: only Phần 1 episodes 1-30 of 109 are
+  // free there (the two "Tập Đặc Biệt" specials of the playlist are excluded); 31-109 are VieON-only (paid) and not
+  // used (sourceNote). No human vi track exists, so vi = our ASR + AI proofread (viAsr), zh machine-translated.
+  "gao-nep-gao-te": {
+    id: "gao-nep-gao-te",
+    kind: "multi",
+    language: "vi",
+    source: "youtube-official",
+    viAsr: true,
+    sourceNote: "show.noteVieon",
+    titleNative: "Gạo nếp gạo tẻ",
+    titleZh: "糯米饭与籼米饭",
+    titleEn: "Sticky Rice, Plain Rice",
+    mark: "Gạo",
+    channel: "Búp Phê Phim",
+    channelVi: "Búp Phê Phim (VieON)",
+    playlist: "PLZPkkmIqC4oicCyGb9hdYcCXeRa-QJN-g",
+    dataBase: showDataBase("gao-nep-gao-te"),
+    publicBase: "/shows/gao-nep-gao-te",
+    episodes: 30,
+    totalEpisodes: 109,
+    langs: ["vi", "zh"],
+    levels: "CEFR",
     tracks: ["short", "long"],
   },
   "dou-ting-hao": {
