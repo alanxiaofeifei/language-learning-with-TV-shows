@@ -1,30 +1,50 @@
-"""LLM proofread of Mandarin ASR cues -> subs/<id>.zh-Hans.json3 (zhAsr shows).
+"""LLM proofread of ASR cues -> subs/<id>.zh-Hans.json3 (zhAsr shows) or subs/<id>.yue.json3 (yueAsr shows).
 
 Usage: python pipeline/multi/proofread_zh.py SHOW_ID WORKDIR [--only EP01,EP02|1-5] [--batch 60] [--force]
-Reads subs/<id>.zh-Hans.asr.json3 (asr_zh.py) and the official English track subs/<id>.en.json3. Cues go to
-pipeline/llm.py chat_json (subscription CLIs) in batches; each batch carries the English cues overlapping it in
-time, so the model can fix proper names and terms, remove ASR hallucinations (stray Latin letters, garbage,
-mechanical repeats, "subscribe" boilerplate) and fix punctuation. Cue count, order and timing are kept: the model
-returns [idx, text] pairs, an idx it does not return (or one outside the batch) keeps the ASR text, and a cue is
-dropped only when the model returns "" for it. A reply far longer than the ASR cue (text moved in from
-neighbours) is rejected and the ASR text kept.
+One script, two language profiles (PROFILES), picked from the show config:
+  zh  (zhAsr, huan-le-song): subs/<id>.zh-Hans.asr.json3 (asr_zh.py) + official English track subs/<id>.en.json3.
+  yue (yueAsr, kai-xin-su-di): subs/<id>.yue.asr.json3 (asr_yue.py) + official zh-HK track subs/<id>.zh-HK.json3,
+      which is WRITTEN standard Chinese (粵語中字): context for names and meaning only. The model must keep the
+      SPOKEN Cantonese wording (佢/唔/咁/嘅/咗/㗎 ...) in Hong Kong traditional characters, never rewrite it into
+      written Chinese, and delete event tags / noise.
+Cues go to pipeline/llm.py chat_json (subscription CLIs) in batches; each batch carries the official cues
+overlapping it in time, so the model can fix proper names and terms, remove ASR hallucinations (stray Latin letters,
+garbage, mechanical repeats, "subscribe" boilerplate) and fix punctuation. Cue count, order and timing are kept: the
+model returns [idx, text] pairs, an idx it does not return (or one outside the batch) keeps the ASR text, and a cue is
+dropped only when the model returns "" for it. A reply far longer than the ASR cue (> 2x + 8 chars: text moved in
+from neighbours) is rejected and the ASR text kept.
 Output is json3 with a "proofread" block (asrSha1, counts, providers); ingest_youtube_json3.py only accepts
-zh files carrying it, so the blank official zh track can never be ingested by mistake. Episodes whose output
-matches the current ASR file are skipped; progress inside an episode is checkpointed after every batch in
-subs/<id>.zh-Hans.proofread.partial.json, so an interrupted run resumes. Token usage goes to $LLM_USAGE_LOG.
+files carrying it, so a blank or written official track can never be ingested as the target by mistake. Episodes
+whose output matches the current ASR file are skipped; progress inside an episode is checkpointed after every batch
+in subs/<id>.<lang>.proofread.partial.json, so an interrupted run resumes. Token usage goes to $LLM_USAGE_LOG.
 """
 import argparse, hashlib, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import cfg, episodes, select, save, load
 from llm import chat_json, USED
 
-EN_PAD_MS = 3000          # English cues this close to a batch's span are given as context
+EN_PAD_MS = 3000          # official cues this close to a batch's span are given as context
 CTX_LINES = 3             # previous (already proofread) lines given as context
 
-def paths(work, vid):
-    base = os.path.join(work, "subs", vid)
-    return {"asr": base + ".zh-Hans.asr.json3", "en": base + ".en.json3", "out": base + ".zh-Hans.json3",
-            "partial": base + ".zh-Hans.proofread.partial.json"}
+# Per target language: config flag, file suffixes (subs/<id><suffix>), meta key for the reference cue count.
+PROFILES = {
+    "zh": {"flag": "zhAsr", "asr": ".zh-Hans.asr.json3", "ref": ".en.json3", "out": ".zh-Hans.json3",
+           "partial": ".zh-Hans.proofread.partial.json", "refMeta": "enCues", "refName": "official en"},
+    "yue": {"flag": "yueAsr", "asr": ".yue.asr.json3", "ref": ".zh-HK.json3", "out": ".yue.json3",
+            "partial": ".yue.proofread.partial.json", "refMeta": "zhHkCues", "refName": "official zh-HK"},
+}
+
+def profile(c):
+    """The PROFILES entry for an ASR show config, or None (not an ASR show)."""
+    prof = PROFILES.get(c.get("target"))
+    return prof if prof and c.get(prof["flag"]) else None
+
+def paths(work, vid, lang="zh"):
+    """File paths for one episode; "ref" is the official context track ("en" kept as an alias for zh)."""
+    prof = PROFILES[lang]; base = os.path.join(work, "subs", vid)
+    p = {k: base + prof[k] for k in ("asr", "ref", "out", "partial")}
+    if lang == "zh": p["en"] = p["ref"]
+    return p
 
 def sha1(path):
     with open(path, "rb") as f: return hashlib.sha1(f.read()).hexdigest()
@@ -49,6 +69,7 @@ def mmss(ms):
     return f"{s // 60:02}:{s % 60:02}"
 
 def system(c):
+    if c.get("target") == "yue": return system_yue(c)
     names = "、".join(c.get("names", []))
     return (f"你是中文影视字幕校对。剧集：《{c['title']['zh']}》（{c['title']['en']}）。"
             "下面是语音识别（ASR）得到的普通话台词，每行有编号和开始时间；另附同一时间段的官方英文字幕（时间轴不同，仅作参考）。"
@@ -60,20 +81,47 @@ def system(c):
             "4) 一律用简体中文。"
             "只输出 JSON：{\"t\":[[编号, \"校对后文本\"], ...]}；没有改动的行可以不输出。")
 
-def user_prompt(chunk, en, ctx):
+def system_yue(c):
+    names = "、".join(c.get("names", []))
+    return (f"你是香港粤语影视字幕校对。剧集：TVB 处境喜剧《{c['title']['zh']}》。"
+            "下面是语音识别（ASR）得到的粤语口语台词（香港繁体字），每行有编号和开始时间；另附同一时间段的官方中文字幕"
+            "（“粵語中字”：书面中文翻译，不是粤语原话，时间轴不同，只用来参考人名和意思）。"
+            + (f"主要人名/称呼：{names}。" if names else "") +
+            "任务：逐行校对。要求："
+            "1) 只改明显的识别错误：同音或近音错字（例如 噶→㗎、d→啲、系→係、架→㗎 这类按香港习惯写法改正），人名、地名、店名"
+            "（参考官方字幕和人名表），标点（用中文全角标点，问句用？）。"
+            "2) 必须保留粤语口语原话：佢、佢哋、唔、咁、嘅、咗、緊、喺、冇、啲、嘢、睇、攞、俾、㗎、啦、喎、咩、囉、啫 等照写；"
+            "绝不能改写成书面语或普通话（不要把“佢唔係”改成“他不是”），也不要照抄官方书面字幕。"
+            "3) 删除 ASR 幻觉和噪声：<|Laughter|> 之类的事件标签、拉丁字母乱码、机械重复、和台词无关的内容；"
+            "整行都是噪声时返回空字符串 \"\"。"
+            "4) 每行独立：不合并、不拆分、不把文字挪到别的行，不改编号；不润色，不补没说出口的话；拿不准就保留原文。"
+            "5) 一律用香港繁体字。"
+            "只输出 JSON：{\"t\":[[编号, \"校对后文本\"], ...]}；没有改动的行可以不输出。")
+
+def near_refs(chunk, en):
+    """Official cues overlapping the batch span (± EN_PAD_MS)."""
     lo, hi = chunk[0]["start"] - EN_PAD_MS, max(x["start"] + x["dur"] for x in chunk) + EN_PAD_MS
-    near = [e for e in en if e["start"] + e["dur"] >= lo and e["start"] <= hi]
+    return [e for e in en if e["start"] + e["dur"] >= lo and e["start"] <= hi]
+
+def user_prompt(chunk, en, ctx, lang="zh"):
+    near = near_refs(chunk, en)
     parts = []
+    label = "官方中文字幕（书面语，仅供参考，不要照抄、不要输出）" if lang == "yue" else "官方英文字幕（仅供参考，不要翻译、不要输出）"
     if near:
-        parts.append("官方英文字幕（仅供参考，不要翻译、不要输出）：\n" +
+        parts.append(f"{label}：\n" +
                      "\n".join(f"[{mmss(e['start'])}–{mmss(e['start'] + e['dur'])}] {e['text']}" for e in near))
     if ctx: parts.append("上文（已校对，仅供理解，不要输出）：\n" + "\n".join(ctx))
-    parts.append("ASR 台词：\n" + "\n".join(f"{x['idx']} [{mmss(x['start'])}] {x['text']}" for x in chunk))
+    parts.append(("ASR 粤语台词" if lang == "yue" else "ASR 台词") + "：\n" + "\n".join(f"{x['idx']} [{mmss(x['start'])}] {x['text']}" for x in chunk))
     return "\n\n".join(parts)
 
-def apply(chunk, reply, fixed, stats):
-    """Merge one batch reply into fixed {idx: text}; only idx inside the chunk count."""
+_KEY_DROP = re.compile(r"[\s\W_]+", re.UNICODE)
+
+def apply(chunk, reply, fixed, stats, copies=()):
+    """Merge one batch reply into fixed {idx: text}; only idx inside the chunk count. copies: official texts a
+    reply must not simply reproduce (yue: the written zh-HK lines); such a reply is rejected unless the ASR text
+    already read the same (punctuation and spaces ignored)."""
     by = {x["idx"]: x for x in chunk}
+    banned = {_KEY_DROP.sub("", t) for t in copies} - {""}
     for row in (reply or {}).get("t", []) or []:
         if not isinstance(row, list) or len(row) < 2 or not isinstance(row[1], str): continue
         try: i = int(row[0])
@@ -81,13 +129,16 @@ def apply(chunk, reply, fixed, stats):
         if i not in by: continue
         new = re.sub(r"\s*\n\s*", " ", row[1]).strip(); old = by[i]["text"]
         if new and len(new) > 2 * len(old) + 8: stats["rejected"] += 1; continue
+        key = _KEY_DROP.sub("", new)
+        if key and key in banned and key != _KEY_DROP.sub("", old): stats["rejected"] += 1; continue
         fixed[i] = new
 
 def proofread(c, p, batch):
     """Proofread one episode; returns stats. Writes p['out'] and removes the checkpoint at the end."""
+    lang = c.get("target", "zh"); prof = PROFILES[lang]
     asr_sha = sha1(p["asr"])
     cues = [dict(x, idx=k) for k, x in enumerate(read_cues(p["asr"]))]
-    en = read_cues(p["en"])
+    en = read_cues(p["ref"])
     part = load(p["partial"]) if os.path.exists(p["partial"]) else None
     if not (isinstance(part, dict) and part.get("asrSha1") == asr_sha):
         part = {"asrSha1": asr_sha, "next": 0, "fixed": {}, "rejected": 0, "providers": []}
@@ -99,9 +150,9 @@ def proofread(c, p, batch):
         ctx = [fixed.get(x["idx"], x["text"]) for x in cues[max(0, b - CTX_LINES):b]]
         ctx = [t for t in ctx if t]
         USED.clear()
-        reply = chat_json(sysmsg, user_prompt(chunk, en, ctx), temperature=0.1)
+        reply = chat_json(sysmsg, user_prompt(chunk, en, ctx, lang), temperature=0.1)
         providers |= USED
-        apply(chunk, reply, fixed, stats)
+        apply(chunk, reply, fixed, stats, [e["text"] for e in near_refs(chunk, en)] if lang == "yue" else ())
         part.update(next=b + len(chunk), fixed={str(k): v for k, v in fixed.items()},
                     rejected=stats["rejected"], providers=sorted(providers))
         save(p["partial"], part, compact=True)
@@ -113,7 +164,7 @@ def proofread(c, p, batch):
         if text != x["text"]: changed += 1
         events.append({"tStartMs": x["start"], "dDurationMs": x["dur"], "segs": [{"utf8": text}]})
     meta = {"from": os.path.basename(p["asr"]), "asrSha1": asr_sha, "cues": len(cues), "kept": len(events),
-            "changed": changed, "dropped": dropped, "rejected": stats["rejected"], "enCues": len(en),
+            "changed": changed, "dropped": dropped, "rejected": stats["rejected"], prof["refMeta"]: len(en),
             "providers": sorted(providers)}
     save(p["out"], {"events": events, "source": "ASR + LLM proofread", "proofread": meta}, compact=True)
     if os.path.exists(p["partial"]): os.remove(p["partial"])
@@ -123,17 +174,17 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("show"); ap.add_argument("work"); ap.add_argument("--only")
     ap.add_argument("--batch", type=int, default=60); ap.add_argument("--force", action="store_true"); a = ap.parse_args()
-    c = cfg(a.show)
-    if not c.get("zhAsr"): sys.exit("proofread_zh is for zhAsr shows")
+    c = cfg(a.show); prof = profile(c)
+    if not prof: sys.exit("proofread_zh is for zhAsr / yueAsr shows")
     if a.batch < 1: ap.error("--batch must be >= 1")
     done = skipped = missing = 0
     for ep in select(episodes(a.show, a.work), a.only):
-        p = paths(a.work, ep["youtubeId"])
+        p = paths(a.work, ep["youtubeId"], c["target"])
         if not os.path.exists(p["asr"]):
             missing += 1; print(f"{ep['code']}: no ASR yet", file=sys.stderr); continue
         if not a.force and is_proofread(p["out"], sha1(p["asr"])): skipped += 1; continue
         if a.force and os.path.exists(p["partial"]): os.remove(p["partial"])
-        if not os.path.exists(p["en"]): print(f"{ep['code']}: no en track; proofreading without it", file=sys.stderr)
+        if not os.path.exists(p["ref"]): print(f"{ep['code']}: no {prof['refName']} track; proofreading without it", file=sys.stderr)
         print(f"{ep['code']} {ep['youtubeId']}:", file=sys.stderr, flush=True)
         m = proofread(c, p, a.batch); done += 1
         print(f"{ep['code']}: {m['cues']} cues, {m['changed']} changed, {m['dropped']} dropped, {m['rejected']} rejected",

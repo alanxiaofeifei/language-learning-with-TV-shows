@@ -2,12 +2,21 @@
 
 Usage: python pipeline/multi/build_show_data.py SHOW_ID WORKDIR
 Output: index.json (episodes + all phrase cards), eps/<CODE>.json (lines), srt/*.srt, audio/<CODE>/*.mp3.
-youtube-official: zh+vi and zh+en SRT per episode (timing = the official YouTube upload).
+youtube-official: target + each non-reading line language per episode (zh+vi and zh+en; kai-xin-su-di yue+zh and
+yue+vi), timing = the official YouTube upload. Reading fields (py pinyin, jp jyutping, reading kana) never get an SRT.
 text-only: SRT for the target and each configured translation (timing approximate). Rebuilds the show folder from scratch each run.
 """
 import json, os, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import ROOT, cfg, episodes, gen_dir, load, save, write_srt
+
+READINGS = ("py", "jp", "reading")      # per-line romanisation/kana: shown in the reader, not paired as subtitles
+
+def srt_pairs(c):
+    """[(target, other)] bilingual SRT pairs for a show config."""
+    t = c["target"]
+    others = [k for k in c["langs"] if k != t and k not in READINGS] if c["source"] == "youtube-official" else c["translate"]
+    return [(t, k) for k in others]
 
 def main():
     if len(sys.argv) != 3: sys.exit(__doc__)
@@ -28,10 +37,7 @@ def main():
         n_lines += len(lines)
         srts = []
         stem = f"{c['srtPrefix']}_{code}" + (f"_{ep['youtubeId']}" if ep.get("youtubeId") else "")
-        t = c["target"]
-        translations = [k for k in c["langs"] if k not in (t, "py")] if c["source"] == "youtube-official" else c["translate"]
-        pairs = [(t, k) for k in translations]
-        for a, b in pairs:
+        for a, b in srt_pairs(c):
             if not any(L.get(b) for L in lines): continue
             name = f"{stem}.{a}-{b}.srt"
             write_srt(os.path.join(out, "srt", name), [(L["start"], L["end"], [L.get(a, ""), L.get(b, "")]) for L in lines])
