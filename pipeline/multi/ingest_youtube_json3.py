@@ -8,23 +8,32 @@ Writes WORKDIR/gen/EPxx.lines.json = [{i,start,end,zh,py,vi,en}] (ms). Skips exi
 zhAsr shows (official zh track blank): subs/<id>.zh-Hans.json3 must be proofread_zh.py output (it carries a
 "proofread" block); a missing or unproofread file (raw ASR, or the blank official track) skips the episode
 and is counted as "unproofread". These shows have no vi track; translate_lines.py fills vi afterwards.
+yueAsr shows (kai-xin-su-di): yue lines = subs/<id>.yue.json3 (asr_yue.py + proofread_zh.py, must carry the
+"proofread" block) with jp = jyutping by rule (ToJyutping, yue_text.jyutping); zh = the official zh-HK track
+(written Chinese, 粵語中字) converted to simplified (OpenCC t2s), attached by maximum time overlap: official cues are
+taken in order, each used once, several may join one yue line (joined with "，" unless the first ends in
+punctuation). A yue line with no overlapping official cue keeps zh "" (translate_lines.py fills it); an official
+cue overlapping no yue line becomes its own line with yue "" (speech the ASR missed). Writes {i,start,end,yue,jp,zh,vi}.
 """
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import cfg, episodes, select, gen_dir, save, clean
+from yue_text import jyutping, official_zh
 
 try:
     from pypinyin import lazy_pinyin, Style
 except ImportError:            # pragma: no cover
     sys.exit("pypinyin missing: use /home/box/venvs/ytdlp/bin/python")
 
-def cues(path):
+def cues(path, prep=None):
+    """json3 events -> [{start, end, text}] sorted; prep(raw) runs before clean() (e.g. official_zh)."""
     if not os.path.exists(path): return []
     d = json.load(open(path, encoding="utf-8"))
     out = []
     for ev in d.get("events", []):
         if "segs" not in ev: continue
-        text = clean("".join(s.get("utf8", "") for s in ev["segs"]))
+        raw = "".join(s.get("utf8", "") for s in ev["segs"])
+        text = clean(prep(raw) if prep else raw)
         if not text: continue
         start = int(ev.get("tStartMs", 0)); end = start + max(0, int(ev.get("dDurationMs", 0)))
         out.append({"start": start, "end": end, "text": text})
@@ -91,16 +100,77 @@ def align(zh, vi, en):
                     "vi": " ".join(L["vi"]), "en": " ".join(L["en"])})
     return out
 
+ZH_END = "，。！？、；：…”」』）)!?,.;:"
+
+def join_zh(parts):
+    out = ""
+    for t in parts:
+        out = t if not out else out + ("" if out[-1] in ZH_END else "，") + t
+    return out
+
+def align_yue(yue, off, jp=jyutping):
+    """yue: proofread ASR cues; off: official written cues (already simplified). Each official cue goes, in order,
+    to the yue line it overlaps most among the lines at or after the previous match; no overlap -> own line."""
+    lines = [{"start": c["start"], "end": c["end"], "yue": c["text"], "zh": []} for c in yue if c["text"]]
+    orphans = []; last = 0
+    for e in off:
+        if not e["text"]: continue
+        best, bo = None, 0
+        for j in range(last, len(lines)):
+            L = lines[j]
+            if L["start"] > e["end"]: break
+            o = overlap(L, e)
+            if o > bo: best, bo = j, o
+        if best is None: orphans.append({"start": e["start"], "end": e["end"], "yue": "", "zh": [e["text"]]})
+        else: lines[best]["zh"].append(e["text"]); last = best
+    out = []
+    for L in sorted(lines + orphans, key=lambda L: (L["start"], L["end"])):
+        if not (L["yue"] or L["zh"]): continue
+        out.append({"i": len(out), "start": L["start"], "end": L["end"], "yue": L["yue"], "jp": jp(L["yue"]) if L["yue"] else "",
+                    "zh": join_zh(L["zh"]), "vi": ""})
+    return out
+
+def t2s_converter():
+    try:
+        import opencc
+    except ImportError:            # pragma: no cover
+        sys.exit("opencc missing: use /home/box/venvs/ytdlp/bin/python (opencc-python-reimplemented)")
+    return opencc.OpenCC("t2s")
+
+def ingest_yue(sub, t2s):
+    """Return (lines, stats), or None if the official track has no usable cues."""
+    off = cues(sub("zh-HK"), lambda raw: official_zh(raw, t2s))
+    if not off:
+        return None
+    yue = cues(sub("yue"))
+    lines = align_yue(yue, off)
+    return lines, {"yue": len(yue), "zhHK": len(off), "noZh": sum(1 for L in lines if L["yue"] and not L["zh"]),
+                   "zhOnly": sum(1 for L in lines if not L["yue"])}
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("show"); ap.add_argument("work")
     ap.add_argument("--only"); ap.add_argument("--force", action="store_true"); a = ap.parse_args()
     c = cfg(a.show)
     if c["source"] != "youtube-official": sys.exit("ingest_youtube_json3 is for youtube-official shows")
     gen = gen_dir(a.work); done = skipped = missing = unproofread = 0
+    yue = bool(c.get("yueAsr")); t2s = t2s_converter() if yue else None
     for ep in select(episodes(a.show, a.work), a.only):
         out = os.path.join(gen, ep["code"] + ".lines.json")
         if os.path.exists(out) and not a.force: skipped += 1; continue
         sub = lambda lang: os.path.join(a.work, "subs", f"{ep['youtubeId']}.{lang}.json3")
+        if yue:
+            if not is_proofread(sub("yue")):
+                unproofread += 1; print("yue not proofread yet (run asr_yue.py + proofread_zh.py)", ep["code"], ep["youtubeId"], file=sys.stderr); continue
+            result = ingest_yue(sub, t2s)
+            if result is None:
+                missing += 1
+                print("no usable official zh-HK cues", ep["code"], ep["youtubeId"], file=sys.stderr)
+                continue
+            lines, st = result
+            save(out, lines); done += 1
+            print(f"{ep['code']}: yue={st['yue']} zh-HK={st['zhHK']} -> {len(lines)} lines ({st['noZh']} without official zh, "
+                  f"{st['zhOnly']} zh only)", file=sys.stderr)
+            continue
         if c.get("zhAsr") and not is_proofread(sub("zh-Hans")):
             unproofread += 1; print("zh not proofread yet (run asr_sensevoice.py + proofread_zh.py)", ep["code"], ep["youtubeId"], file=sys.stderr); continue
         zh, vi, en = cues(sub("zh-Hans")), cues(sub("vi")), cues(sub("en"))
@@ -111,7 +181,7 @@ def main():
         done += 1
         print(f"{ep['code']}: zh={len(zh)} vi={len(vi)} en={len(en)} -> {len(lines)} lines", file=sys.stderr)
     out = {"written": done, "skipped": skipped, "missing": missing}
-    if c.get("zhAsr"): out["unproofread"] = unproofread
+    if c.get("zhAsr") or yue: out["unproofread"] = unproofread
     print(json.dumps(out))
 
 if __name__ == "__main__": main()

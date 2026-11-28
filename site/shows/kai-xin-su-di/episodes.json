@@ -1,0 +1,246 @@
+{
+ "show": "kai-xin-su-di",
+ "source": "youtube-official",
+ "episodes": [
+  {
+   "n": 1,
+   "code": "EP01",
+   "youtubeId": "f4ktLzSZZhU",
+   "duration": 1311
+  },
+  {
+   "n": 2,
+   "code": "EP02",
+   "youtubeId": "Qw6LPMVnoM8",
+   "duration": 1308
+  },
+  {
+   "n": 3,
+   "code": "EP03",
+   "youtubeId": "GuCkS2IUPos",
+   "duration": 1356
+  },
+  {
+   "n": 4,
+   "code": "EP04",
+   "youtubeId": "hLSG9017IJ0",
+   "duration": 1356
+  },
+  {
+   "n": 5,
+   "code": "EP05",
+   "youtubeId": "HCu-NwSFKRg",
+   "duration": 1312
+  },
+  {
+   "n": 6,
+   "code": "EP06",
+   "youtubeId": "ePd0ubiouso",
+   "duration": 1315
+  },
+  {
+   "n": 7,
+   "code": "EP07",
+   "youtubeId": "_EZFIaHTuNA",
+   "duration": 1314
+  },
+  {
+   "n": 8,
+   "code": "EP08",
+   "youtubeId": "fcGvojq4cfU",
+   "duration": 1300
+  },
+  {
+   "n": 9,
+   "code": "EP09",
+   "youtubeId": "uQqpo-xMank",
+   "duration": 1319
+  },
+  {
+   "n": 10,
+   "code": "EP10",
+   "youtubeId": "kxY4C_0gI8g",
+   "duration": 1315
+  },
+  {
+   "n": 11,
+   "code": "EP11",
+   "youtubeId": "SMLRFYQ5BPw",
+   "duration": 1307
+  },
+  {
+   "n": 12,
+   "code": "EP12",
+   "youtubeId": "NPKHJwiyypI",
+   "duration": 1312
+  },
+  {
+   "n": 13,
+   "code": "EP13",
+   "youtubeId": "jsU2P54HUEM",
+   "duration": 1306
+  },
+  {
+   "n": 14,
+   "code": "EP14",
+   "youtubeId": "CX9w6sxlj8s",
+   "duration": 1308
+  },
+  {
+   "n": 15,
+   "code": "EP15",
+   "youtubeId": "XuW1vUIU8fY",
+   "duration": 1311
+  },
+  {
+   "n": 16,
+   "code": "EP16",
+   "youtubeId": "65tqRJKlRAo",
+   "duration": 1304
+  },
+  {
+   "n": 17,
+   "code": "EP17",
+   "youtubeId": "S4mUXG-Korc",
+   "duration": 1299
+  },
+  {
+   "n": 18,
+   "code": "EP18",
+   "youtubeId": "EeihrS0WSik",
+   "duration": 1309
+  },
+  {
+   "n": 19,
+   "code": "EP19",
+   "youtubeId": "GPI58GkV5dQ",
+   "duration": 1306
+  },
+  {
+   "n": 20,
+   "code": "EP20",
+   "youtubeId": "1_ziBpPXVcI",
+   "duration": 1308
+  },
+  {
+   "n": 21,
+   "code": "EP21",
+   "youtubeId": "mZrY0iaOZFk",
+   "duration": 1285
+  },
+  {
+   "n": 22,
+   "code": "EP22",
+   "youtubeId": "6_c60UBwS_w",
+   "duration": 1300
+  },
+  {
+   "n": 23,
+   "code": "EP23",
+   "youtubeId": "sBhp5A9Ygus",
+   "duration": 1311
+  },
+  {
+   "n": 24,
+   "code": "EP24",
+   "youtubeId": "iUfKmS5RQcw",
+   "duration": 1312
+  },
+  {
+   "n": 25,
+   "code": "EP25",
+   "youtubeId": "huXz-01OaKI",
+   "duration": 1314
+  },
+  {
+   "n": 26,
+   "code": "EP26",
+   "youtubeId": "efE6VcN-Nwk",
+   "duration": 1295
+  },
+  {
+   "n": 27,
+   "code": "EP27",
+   "youtubeId": "7ymHy52bgIU",
+   "duration": 1312
+  },
+  {
+   "n": 28,
+   "code": "EP28",
+   "youtubeId": "hoErdfqGLv8",
+   "duration": 1310
+  },
+  {
+   "n": 29,
+   "code": "EP29",
+   "youtubeId": "PlJ-e9OUiQM",
+   "duration": 1304
+  },
+  {
+   "n": 30,
+   "code": "EP30",
+   "youtubeId": "MjKABqtRohQ",
+   "duration": 1299
+  },
+  {
+   "n": 31,
+   "code": "EP31",
+   "youtubeId": "LVQhURo0III",
+   "duration": 1314
+  },
+  {
+   "n": 32,
+   "code": "EP32",
+   "youtubeId": "kR85ZWuNLwE",
+   "duration": 1317
+  },
+  {
+   "n": 33,
+   "code": "EP33",
+   "youtubeId": "uRBLF1enH6s",
+   "duration": 1318
+  },
+  {
+   "n": 34,
+   "code": "EP34",
+   "youtubeId": "FrEeX-eTfjM",
+   "duration": 1315
+  },
+  {
+   "n": 35,
+   "code": "EP35",
+   "youtubeId": "p85mOZB0Yak",
+   "duration": 1315
+  },
+  {
+   "n": 36,
+   "code": "EP36",
+   "youtubeId": "ilZ338S8qi4",
+   "duration": 1297
+  },
+  {
+   "n": 37,
+   "code": "EP37",
+   "youtubeId": "gHluWw6ZsSM",
+   "duration": 1313
+  },
+  {
+   "n": 38,
+   "code": "EP38",
+   "youtubeId": "DsnNx6pM8y4",
+   "duration": 1312
+  },
+  {
+   "n": 39,
+   "code": "EP39",
+   "youtubeId": "_K2mA44j2fM",
+   "duration": 1297
+  },
+  {
+   "n": 40,
+   "code": "EP40",
+   "youtubeId": "o8IOnvED11E",
+   "duration": 1306
+  }
+ ]
+}

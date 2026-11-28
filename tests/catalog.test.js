@@ -5,10 +5,10 @@ import {
   languageById, showsForLanguage, href, matchRoute, isComingLanguage, safeDecode, isMultiShow, showDataBase,
 } from '../site/lib/catalog.js';
 
-test('catalog: vi, zh, en, fr, ja, es ready; yue placeholder with planned picks', () => {
+test('catalog: vi, zh, en, fr, ja, es, yue ready', () => {
   assert.deepEqual(LANGUAGES.map((l) => l.id), ['vi', 'zh', 'en', 'fr', 'ja', 'es', 'yue']);
   const ready = LANGUAGES.filter((l) => l.status === 'ready').map((l) => l.id);
-  assert.deepEqual(ready, ['vi', 'zh', 'en', 'fr', 'ja', 'es']);
+  assert.deepEqual(ready, ['vi', 'zh', 'en', 'fr', 'ja', 'es', 'yue']);
   assert.deepEqual(languageById('vi').shows, ['ve-nha-di-con']);
   assert.deepEqual(languageById('zh').shows, ['dou-ting-hao', 'huan-le-song']);
   assert.deepEqual(languageById('en').shows, ['friends', 'seinfeld', 'silicon-valley', 'desperate-housewives']);
@@ -26,7 +26,8 @@ test('catalog: vi, zh, en, fr, ja, es ready; yue placeholder with planned picks'
   assert.match(titles('es'), /西班牙本土/);
   assert.doesNotMatch(titles('es'), /Club de Cuervos|La casa de las flores/);
   assert.match(languageById('es').variant, /墨西哥/);
-  assert.match(titles('yue'), /愛·回家之開心速遞/);
+  assert.deepEqual(languageById('yue').shows, ['kai-xin-su-di']);
+  assert.doesNotMatch(titles('yue'), /愛·回家之開心速遞/);
   assert.deepEqual(languageById('en').planned, []);
   assert.doesNotMatch(titles('zh'), /欢乐颂/); assert.match(titles('zh'), /我们与恶的距离/);
   assert.match(titles('vi'), /Gạo nếp gạo tẻ/);
@@ -214,4 +215,40 @@ test('multi shows keep language/show context on tutorial routes', () => {
       assert.deepEqual([r.page, r.lang, r.show, r.alias], [page, lang, id, undefined]);
     }
   }
+});
+
+test('kai-xin-su-di: Cantonese youtube-official show from the official TVB channel, batch 1 = eps 1-40', () => {
+  const s = SHOWS['kai-xin-su-di'];
+  assert.ok(isMultiShow('kai-xin-su-di'));
+  assert.equal(s.language, 'yue'); assert.equal(s.source, 'youtube-official'); assert.equal(s.episodes, 40);
+  assert.deepEqual(s.batch, { from: 1, to: 40, total: 100 });
+  assert.equal(s.titleNative, '愛·回家之開心速遞'); assert.equal(s.channel, 'TVB Sitcom'); assert.ok(s.channelVi);
+  assert.equal(s.playlist, 'PLQfkll4IskLODYWs51o0W8tJqx6PR3581');
+  assert.equal(s.yueAsr, true); assert.equal(s.zhAsr, undefined);
+  assert.equal(s.distributor, undefined, 'TVB uploads its own show: not a licensed-distributor note');
+  assert.equal(s.sourceNote, 'show.noteTvb');
+  assert.equal(s.year, undefined, 'first-run year not verified, so not shown');
+  assert.deepEqual(s.langs, ['yue', 'jp', 'zh', 'vi']); assert.equal(s.levels, 'CEFR');
+  assert.equal(s.dataBase, '/private/shows/kai-xin-su-di'); assert.equal(s.publicBase, '/shows/kai-xin-su-di');
+  assert.deepEqual(s.tracks, ['short', 'long']);
+  for (const [hash, page] of [['#/yue/kai-xin-su-di', 'show'], ['#/yue/kai-xin-su-di/long', 'track'], ['#/yue/kai-xin-su-di/ep/40', 'ep'],
+    ['#/yue/kai-xin-su-di/short/day/84', 'day'], ['#/yue/kai-xin-su-di/review', 'review']]) {
+    const r = matchRoute(hash); assert.equal(r.page, page, hash); assert.equal(r.show, 'kai-xin-su-di');
+  }
+  assert.equal(matchRoute('#/zh/kai-xin-su-di').page, 'notfound');
+  assert.deepEqual(showsForLanguage('yue').map((x) => x.id ?? x), ['kai-xin-su-di']);
+  assert.equal(isComingLanguage('yue'), false);
+});
+
+test('kai-xin-su-di public episode list: 40 episodes with YouTube IDs and durations only', async () => {
+  const { readFileSync } = await import('node:fs');
+  const d = JSON.parse(readFileSync(new URL('../site/shows/kai-xin-su-di/episodes.json', import.meta.url)));
+  assert.equal(d.show, 'kai-xin-su-di'); assert.equal(d.source, 'youtube-official');
+  assert.equal(d.episodes.length, SHOWS['kai-xin-su-di'].episodes);
+  d.episodes.forEach((e, k) => {
+    assert.deepEqual(Object.keys(e).sort(), ['code', 'duration', 'n', 'youtubeId']);
+    assert.equal(e.n, k + 1); assert.equal(e.code, `EP${String(k + 1).padStart(2, '0')}`);
+    assert.match(e.youtubeId, /^[\w-]{11}$/); assert.ok(e.duration > 600);
+  });
+  assert.equal(new Set(d.episodes.map((e) => e.youtubeId)).size, 40);
 });

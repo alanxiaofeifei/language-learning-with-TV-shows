@@ -3,6 +3,7 @@
 Usage: python pipeline/multi/cut_clips_cues.py SHOW_ID WORKDIR [--only EP01] [--force]
 Span = cue start - 0.25 s .. cue end + 0.4 s, capped at 7 s; mono 64 kbps mp3 at
 gen/clips/<CODE>/<phraseId>.mp3. Sets phrase["clip"] = file name. Skips missing audio and existing clips.
+Language-neutral: the span comes from the card's cue (kai-xin-su-di: the VAD-timed yue ASR cue, <= ~8 s).
 """
 import argparse, json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

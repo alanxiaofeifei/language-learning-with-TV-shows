@@ -5,6 +5,10 @@ Writes gen/<CODE>.phrases.json. Skips episodes that already have one unless --fo
 Phrases must occur in their source line (else re-located in nearby lines, else dropped).
 zh shows get pypinyin readings by rule; levels are HSK bands (HSK1..HSK6, HSK7-9) JLPT (N5..N1), or CEFR (A1..C2).
 fr/es (CEFR) match whole words only and have no reading field; ja matches substrings and keeps a kana reading.
+yue (kai-xin-su-di): spoken Cantonese phrases (HK traditional) explained for a Mandarin native (contrast with
+Mandarin), CEFR-style A1..C2 bands as a heuristic (Cantonese has no HSK); substring match on traditional text
+(textmatch.norm "yue"); jp = jyutping by rule (ToJyutping), read in the context of the source line when the phrase
+occurs there verbatim. Prompt lines carry the official written zh as meaning context.
 """
 import argparse, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +21,13 @@ LEVELS = {"JLPT": ["N5", "N4", "N3", "N2", "N1"], "HSK": ["HSK1", "HSK2", "HSK3"
 def system(c, n):
     reading = ""
     example = "中文或英文"
-    if c["target"] == "zh":
+    if c["target"] == "yue":
+        example = "粤语"
+        what = ("从粤语口语字幕里挑出最值得学的粤语说法：口语词、句末语气词搭配、固定说法或句式（1–10 个字，从原句里原样截取，保留香港繁体字）。"
+                "优先和普通话不同、日常常用的：佢/佢哋、唔、咁、嘢、睇、攞、俾、搵、喺、冇、啲、嘅、咗、緊、㗎、啦、喎、咩、囉、啫 等；"
+                "避开人名和剧情专有词。行尾〔官方中文〕是官方书面字幕，只帮助理解意思，不要从里面截取。"
+                "level 用 CEFR 风格 A1/A2/B1/B2/C1/C2（粤语没有官方分级，按普通话母语者学粤语的难度估计）。")
+    elif c["target"] == "zh":
         what = ("从中文字幕里挑出最值得学的词语、固定搭配、口语句式或成语（2–12 个汉字，从原句里原样截取）。"
                 "level 用新 HSK 等级：HSK1…HSK6 或 HSK7-9（取该表达整体的难度）。优先 HSK4 以上、考试和日常都常用的；避开人名和剧情专有词。")
     elif c["target"] in ("ja", "fr", "es"):
@@ -31,7 +41,7 @@ def system(c, n):
     else:
         what = ("从英文字幕里挑出最值得学的口语表达、短语动词、习语或句式（1–8 个词，从原句里原样截取）。"
                 "level 用 CEFR：A2/B1/B2/C1/C2。优先地道、高频、能离开剧情直接用的；粗口、人名、剧情专有内容不要。")
-    meanings = {"zh": "中文意思", "vi": "越南语意思", "en": "English gloss"}
+    meanings = {"zh": "普通话意思" if c["target"] == "yue" else "中文意思", "vi": "越南语意思", "en": "English gloss"}
     meaning = ",".join(f'"meaning_{k}":"{meanings[k]}"' for k in meaning_langs(c))
     fields = {
         "explain_vi": "越南语讲解：意思、语气、和近义说法的区别（1–2 句）",
@@ -39,10 +49,34 @@ def system(c, n):
         "usage_vi": f"越南语：什么场合用 + 一个自编新例句（附{example}原文）",
         "usage_zh": "中文：什么场合用 + 一个自编新例句",
     }
+    if c["target"] == "yue":
+        fields.update({
+            "explain_zh": "中文讲解：意思和语气，并和普通话对比（对应的普通话怎么说，用词/语气词/语法哪里不同），1–2 句",
+            "usage_zh": "中文：什么场合用 + 一个自编新粤语例句（附普通话意思）",
+            "explain_vi": "越南语讲解：意思和语气（1 句）",
+        })
     explanations = ",".join(f'"{k}":"{v}"' for k, v in fields.items() if k.split("_")[1] in c["explainLangs"])
     return (f"你是语言老师。{c['audience']}\n{what}\n挑 {n} 条，按出现顺序，不要重复。每条输出："
             f'{{"idx":字幕行号,"phrase":"原文片段","level":"…",{meaning},{reading}{explanations}}}。'
             '例句必须自编，不能抄剧中台词。只输出 JSON {"phrases":[...]}。')
+
+def prompt_line(L, src):
+    row = f"{L['i']}: {L[src]}"
+    if src == "yue" and L.get("zh"): row += f"  〔官方中文：{L['zh']}〕"
+    return row
+
+def phrase_jyutping(phrase, line, get_list=None):
+    """Jyutping of a phrase by rule. When the phrase occurs verbatim in its line, the readings ToJyutping chose for
+    the whole line are sliced out (context picks polyphones such as 行 hong4/haang4); otherwise the phrase alone."""
+    from yue_text import jyutping
+    if get_list is None:
+        import ToJyutping
+        get_list = ToJyutping.get_jyutping_list
+    pos = line.find(phrase) if phrase and line else -1
+    if pos >= 0:
+        pairs = get_list(line)
+        if len(pairs) == len(line): return jyutping(phrase, pairs[pos:pos + len(phrase)])
+    return jyutping(phrase, get_list(phrase))
 
 def meaning_langs(c):
     langs = [k for k in c["explainLangs"] if k != c["target"]]
@@ -52,7 +86,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("show"); ap.add_argument("work")
     ap.add_argument("--only"); ap.add_argument("--n", type=int, default=15); ap.add_argument("--force", action="store_true"); a = ap.parse_args()
     c = cfg(a.show); src = c["target"]; zh = src == "zh"; gen = gen_dir(a.work); total = 0; run_used = set()
-    substring = src in ("zh", "ja")
+    substring = src in ("zh", "ja", "yue")
     if zh:
         from ingest_youtube_json3 import pinyin
     for ep in select(episodes(a.show, a.work), a.only):
@@ -61,7 +95,7 @@ def main():
         lines = load(os.path.join(gen, ep["code"] + ".lines.json"))
         if not lines: continue
         usable = [L for L in lines if L.get(src) and not re.fullmatch(r"\[.*\]", L[src])]
-        user = f"《{c['title']['zh']}》{ep['code']} 字幕：\n" + "\n".join(f"{L['i']}: {L[src]}" for L in usable)
+        user = f"《{c['title']['zh']}》{ep['code']} 字幕：\n" + "\n".join(prompt_line(L, src) for L in usable)
         USED.clear()                      # meta records only this episode's providers
         got = chat_json(system(c, a.n), user, temperature=0.3).get("phrases", [])
         run_used |= USED
@@ -91,6 +125,7 @@ def main():
                 key = f"meaning_{lang}"
                 if p.get(key): card[key] = str(p[key]).strip()
             if zh: card["py"] = pinyin(phrase)
+            if src == "yue": card["jp"] = phrase_jyutping(phrase, L.get("yue", ""))
             reading = p.get("reading")
             if src == "ja" and isinstance(reading, str) and reading.strip():
                 card["reading"] = reading.strip()

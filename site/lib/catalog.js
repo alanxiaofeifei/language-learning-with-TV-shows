@@ -82,9 +82,9 @@ export const LANGUAGES = [
     nameNative: "粵語",
     variant: "香港广东话",
     variantVi: "Tiếng Quảng Đông Hồng Kông",
-    status: "coming",
-    shows: [],
-    planned: [{ track: "short", title: "愛·回家之開心速遞", noteZh: "第一部", noteVi: "Phim đầu tiên" }],
+    status: "ready",
+    shows: ["kai-xin-su-di"],
+    planned: [],
   },
 ];
 
@@ -148,6 +148,33 @@ export const SHOWS = {
     episodes: 42,
     langs: ["zh", "py", "vi", "en"],
     levels: "HSK",
+    tracks: ["short", "long"],
+  },
+  // Cantonese short-track pick: TVB sitcom from TVB's own YouTube channel "TVB Sitcom" (TVB Anywhere Ltd, playlist
+  // "愛·回家之開心速遞 1-100 (粵語中字)"). Batch 1 = playlist items 1-40; 41-100 are a later batch. The audio is spoken
+  // Cantonese but the official subtitle is written Chinese, so yue = our ASR + AI proofread (yueAsr), jp = jyutping by
+  // rule, zh = the official written subtitle in simplified characters, vi machine-translated. TVB's channel says its
+  // videos are for viewing on YouTube: we only link there (sourceNote), lines/clips stay private behind Access.
+  "kai-xin-su-di": {
+    id: "kai-xin-su-di",
+    kind: "multi",
+    language: "yue",
+    source: "youtube-official",
+    yueAsr: true,
+    sourceNote: "show.noteTvb",
+    titleNative: "愛·回家之開心速遞",
+    titleZh: "爱·回家之开心速递",
+    titleEn: "Come Home Love: Lo and Behold",
+    mark: "開",
+    channel: "TVB Sitcom",
+    channelVi: "TVB Sitcom",
+    playlist: "PLQfkll4IskLODYWs51o0W8tJqx6PR3581",
+    dataBase: showDataBase("kai-xin-su-di"),
+    publicBase: "/shows/kai-xin-su-di",
+    episodes: 40,
+    batch: { from: 1, to: 40, total: 100 },
+    langs: ["yue", "jp", "zh", "vi"],
+    levels: "CEFR",
     tracks: ["short", "long"],
   },
   friends: {

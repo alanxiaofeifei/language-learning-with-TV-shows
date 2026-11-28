@@ -3,13 +3,20 @@ import re
 import unicodedata
 
 _ZH_DROP = re.compile(r"[\s，。！？、,.!?…\"'“”‘’]")
+# Hong Kong variant pairs a model may write either way (裡/裏 ...); folded only for matching, never for display.
+_YUE_FOLD = str.maketrans({"裏": "裡", "著": "着", "麵": "麪", "綫": "線", "峯": "峰", "啓": "啟", "衞": "衛"})
 
 def norm(s, zh, language=None):
-    """ja: normalize width and drop spaces, punctuation and symbols.
+    """ja: normalize width and drop spaces, punctuation and symbols. yue: the same plus HK variant folding.
     zh: drop spaces and punctuation. es: casefold, strip accents except ñ, every other non [a-z0-9ñ]
     char becomes a space. Other: lowercase, curly -> straight apostrophe,
     every other non [a-z0-9'] char becomes a space, runs of spaces collapse to one."""
     s = s or ""
+    if language == "yue":
+        # Traditional (HK) Cantonese: like ja, width-normalised with spaces/punctuation/symbols dropped, plus the
+        # 裡/裏-style variant folding, and Latin letters case-folded (啲 is sometimes written "D").
+        s = unicodedata.normalize("NFKC", s).translate(_YUE_FOLD).casefold()
+        return "".join(ch for ch in s if not ch.isspace() and not unicodedata.category(ch).startswith(("P", "S")))
     if language == "ja":
         return "".join(ch for ch in unicodedata.normalize("NFKC", s)
                        if not ch.isspace() and not unicodedata.category(ch).startswith(("P", "S")))

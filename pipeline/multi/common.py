@@ -4,6 +4,8 @@ WORKDIR layout (outside Git, e.g. /workspace/tvshows-work/multi/dtt):
   youtube-official: playlist.tsv (idx, youtubeId, durationSec), subs/<id>.{zh-Hans,vi,en}.json3, audio/<id>.m4a
                     (zhAsr shows: subs/<id>.zh-Hans.asr.json3 from asr_sensevoice.py, proofread by proofread_zh.py into
                     subs/<id>.zh-Hans.json3; the official zh track of these uploads is blank)
+                    (yueAsr shows: subs/<id>.yue.asr.json3 from asr_yue.py, proofread by proofread_zh.py into
+                    subs/<id>.yue.json3; subs/<id>.zh-HK.json3 is the official WRITTEN-Chinese track -> zh lines)
   text-only:        srt/SxxEyy.<target>.srt, episodes.json (optional titles)
   gen/<CODE>.lines.json, gen/<CODE>.phrases.json, gen/<CODE>.meta.json, gen/clips/<CODE>/*.mp3
 """
@@ -44,6 +46,26 @@ SHOWS = {
         "names": ["安迪", "樊胜美", "曲筱绡", "关雎尔", "邱莹莹", "谭宗明", "奇点", "包奕凡", "赵启平", "王柏川",
                   "应勤", "魏渭", "欢乐颂小区", "2202"],
         "audience": "学习者是越南语母语者，中文已有工作水平，正在备考 HSK。重点是都市现代剧词汇：职场、金融投资、合租、恋爱与家庭、上海都市生活。越南语解释最重要，要准确、自然（北越用语）；中文解释可以很短。",
+    },
+    "kai-xin-su-di": {
+        # TVB sitcom 愛·回家之開心速遞, official channel "TVB Sitcom" (TVB Anywhere Ltd), playlist
+        # PLQfkll4IskLODYWs51o0W8tJqx6PR3581 "愛·回家之開心速遞 1-100 (粵語中字)"; batch 1 = playlist items 1-40
+        # (playlist.tsv), items 41-100 are a later batch. Audio is spoken Cantonese; the official zh-HK track is
+        # WRITTEN standard Chinese (粵語中字), so yue comes from our ASR (asr_yue.py, SenseVoiceSmall) + LLM proofread
+        # (proofread_zh.py yue profile, zh-HK as context) and the official track becomes the zh line (OpenCC t2s).
+        # jp = jyutping by rule (ToJyutping); vi (and zh for cues without an official line) machine-translated.
+        "source": "youtube-official",
+        "yueAsr": True,
+        "target": "yue",
+        "langs": ["yue", "jp", "zh", "vi"],
+        "translate": ["zh", "vi"],            # zh only where no official cue overlaps; translate_lines fills gaps only
+        "explainLangs": ["zh", "vi"],
+        "level": "CEFR",                      # Cantonese has no HSK; A1..C2 is a heuristic difficulty band
+        "title": {"zh": "愛·回家之開心速遞", "en": "Come Home Love: Lo and Behold"},
+        "srtPrefix": "KaiXinSuDi",
+        # Proofreading hint only: names read off the official zh-HK subtitles of batch 1.
+        "names": ["熊家", "熊樹仁", "熊若水", "熊心如", "阿水", "阿如", "阿仁", "阿風", "安仔", "目仔", "砵仔", "根叔", "豹叔", "蓮姐"],
+        "audience": "主要学习者是普通话母语者（读简体字），正在学香港粤语口语，目标是听懂、会说。中文讲解最重要：讲清这个粤语说法的意思和语气，并和普通话对比（词汇如 佢/唔/咁/嘢/睇/攞，句末语气词如 㗎/啦/喎/咩/囉，语法如 嘅/咗/緊/喺）。另一位学习者是越南语母语者（中文已有工作水平），越南语解释简短准确即可。",
     },
     "friends": {
         "source": "text-only",
