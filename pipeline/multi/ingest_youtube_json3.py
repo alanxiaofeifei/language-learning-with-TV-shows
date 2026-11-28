@@ -164,7 +164,7 @@ def main():
                   f"{st['zhOnly']} zh only)", file=sys.stderr)
             continue
         if c.get("zhAsr") and not is_proofread(sub("zh-Hans")):
-            unproofread += 1; print("zh not proofread yet (run asr_zh.py + proofread_zh.py)", ep["code"], ep["youtubeId"], file=sys.stderr); continue
+            unproofread += 1; print("zh not proofread yet (run asr_sensevoice.py + proofread_zh.py)", ep["code"], ep["youtubeId"], file=sys.stderr); continue
         zh, vi, en = cues(sub("zh-Hans")), cues(sub("vi")), cues(sub("en"))
         if not zh and not vi:
             missing += 1; print("no subs yet", ep["code"], ep["youtubeId"], file=sys.stderr); continue

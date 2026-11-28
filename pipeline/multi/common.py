@@ -2,7 +2,7 @@
 
 WORKDIR layout (outside Git, e.g. /workspace/tvshows-work/multi/dtt):
   youtube-official: playlist.tsv (idx, youtubeId, durationSec), subs/<id>.{zh-Hans,vi,en}.json3, audio/<id>.m4a
-                    (zhAsr shows: subs/<id>.zh-Hans.asr.json3 from asr_zh.py, proofread by proofread_zh.py into
+                    (zhAsr shows: subs/<id>.zh-Hans.asr.json3 from asr_sensevoice.py, proofread by proofread_zh.py into
                     subs/<id>.zh-Hans.json3; the official zh track of these uploads is blank)
                     (yueAsr shows: subs/<id>.yue.asr.json3 from asr_yue.py, proofread by proofread_zh.py into
                     subs/<id>.yue.json3; subs/<id>.zh-HK.json3 is the official WRITTEN-Chinese track -> zh lines)
@@ -30,9 +30,11 @@ SHOWS = {
     "huan-le-song": {
         # Licensed distributor channel 大劇獨播MZTV (not the production company's own channel), playlist
         # PLkvG4EWPDB0lfkMGmz15BSt3I6O_8Dmki (未刪減版, 42 eps). Its zh caption track is timing only, so zh comes
-        # from our ASR + LLM proofread (zhAsr); en is the official human track; vi is machine-translated.
+        # from our ASR (SenseVoice, asr_sensevoice.py) + LLM proofread (zhAsr); en is the official human track; vi is
+        # machine-translated. Whisper (asr_zh.py) hallucinated on this show's BGM-heavy episodes, hence "asr".
         "source": "youtube-official",
         "zhAsr": True,
+        "asr": "sensevoice",
         "target": "zh",
         "langs": ["zh", "py", "vi", "en"],
         "translate": ["vi"],                  # no vi track: translate_lines.py --langs vi
