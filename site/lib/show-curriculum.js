@@ -119,6 +119,20 @@ export const SHORT_WEEKS = {
     { zh: ["情绪与戏剧冲突", "指责、辩解、道歉与和解，留意指小词 -ito / -ita 的语气；这一周关掉中文，只看西语。"], vi: ["Cảm xúc và xung đột kịch tính", "Trách móc, thanh minh, xin lỗi và làm hòa; để ý sắc thái của hậu tố giảm nhẹ -ito / -ita. Tuần này tắt bản dịch, chỉ đọc tiếng Tây Ban Nha."] },
     { zh: ["CEFR 复习与地区差异", "按 CEFR 等级回顾卡片；整理墨西哥和西班牙的用词差异，如 carro / coche、computadora / ordenador。"], vi: ["Ôn theo CEFR và khác biệt vùng miền", "Ôn thẻ theo cấp CEFR; ghi lại khác biệt từ ngữ giữa Mexico và Tây Ban Nha, ví dụ carro / coche, computadora / ordenador."] },
   ],
+  yue: [
+    { zh: ["上手与听感", "先开粤语 + 粤拼 + 中文，习惯香港粤语的语速；中文行是官方书面字幕，和粤语原话不逐字对应。"], vi: ["Làm quen và nghe", "Bật tiếng Quảng Đông + Jyutping + tiếng Trung, quen tốc độ nói ở Hồng Kông; dòng tiếng Trung là phụ đề viết chính thức, không khớp từng chữ với lời nói."] },
+    { zh: ["粤拼与声调", "六个声调和入声 -p / -t / -k；对照粤拼跟读，注意 n / l、ng 开头的说法。"], vi: ["Jyutping và thanh điệu", "Sáu thanh và âm nhập -p / -t / -k; nói đuổi theo Jyutping, chú ý n / l và phụ âm đầu ng."] },
+    { zh: ["人称与家庭称呼", "我哋、你哋、佢哋；外公、阿爸、阿媽、表叔，以及“阿X”“X仔”这类叫法。"], vi: ["Đại từ và xưng hô gia đình", "我哋, 你哋, 佢哋; 外公, 阿爸, 阿媽, 表叔 và cách gọi kiểu “阿X”, “X仔”."] },
+    { zh: ["係、喺、冇", "係 = 是，喺 = 在，冇 = 没有；唔係、唔喺度、冇問題，和普通话逐一对比。"], vi: ["係, 喺, 冇", "係 = là, 喺 = ở, 冇 = không có; 唔係, 唔喺度, 冇問題, so sánh từng cái với tiếng Phổ thông."] },
+    { zh: ["否定与疑问", "唔、未、咪；問句的 咩、呀、嗎 和 係唔係、有冇、得唔得 这类正反问。"], vi: ["Phủ định và câu hỏi", "唔, 未, 咪; câu hỏi với 咩, 呀, 嗎 và kiểu chính phản 係唔係, 有冇, 得唔得."] },
+    { zh: ["体标记：咗、緊、過、住", "食咗飯、做緊嘢、去過、等住；对应普通话的 了 / 正在 / 过 / 着。"], vi: ["Trợ từ thể: 咗, 緊, 過, 住", "食咗飯, 做緊嘢, 去過, 等住; tương ứng 了 / 正在 / 过 / 着 trong tiếng Phổ thông."] },
+    { zh: ["句末语气词 I", "啦、呀、喎、囉、啫：同一句话换个语气词，意思和态度怎么变。"], vi: ["Trợ từ cuối câu I", "啦, 呀, 喎, 囉, 啫: cùng một câu, đổi trợ từ thì nghĩa và thái độ thay đổi ra sao."] },
+    { zh: ["句末语气词 II", "㗎、嘛、咩、吖嘛、㗎咋；第二遍关掉中文行，只看粤语和粤拼。"], vi: ["Trợ từ cuối câu II", "㗎, 嘛, 咩, 吖嘛, 㗎咋; lần xem thứ hai tắt dòng tiếng Trung, chỉ xem tiếng Quảng Đông và Jyutping."] },
+    { zh: ["常用动词与量词", "睇、攞、俾、搵、傾、諗；一個、一隻、一啲、嗰度、呢度。"], vi: ["Động từ và lượng từ thường gặp", "睇, 攞, 俾, 搵, 傾, 諗; 一個, 一隻, 一啲, 嗰度, 呢度."] },
+    { zh: ["饮食与茶楼", "飲茶、點心、埋單、打冷；在茶楼和餐厅点菜、请客、付钱的说法。"], vi: ["Ăn uống và quán trà", "飲茶, 點心, 埋單, 打冷; cách gọi món, mời khách, trả tiền ở quán trà và nhà hàng."] },
+    { zh: ["只听粤语", "关掉中文和粤拼，只留粤语行；卡壳再开粤拼。"], vi: ["Chỉ nghe tiếng Quảng Đông", "Tắt tiếng Trung và Jyutping, chỉ giữ dòng tiếng Quảng Đông; vướng mới bật Jyutping."] },
+    { zh: ["总复习与跟读", "复习卡清零；挑 3 段对话跟读原声，录下来和原声对比声调。"], vi: ["Ôn tập và nói đuổi", "Ôn hết thẻ; chọn 3 đoạn hội thoại nói đuổi theo tiếng gốc, ghi âm lại và so thanh điệu với bản gốc."] },
+  ],
 };
 
 // Long-track outlines: short, human-readable stages. Available shows link to their short tracks.
@@ -160,5 +174,11 @@ export const LONG_OUTLINES = {
       goal: { zh: "球队经营和家族生意：职场用语、谈判、墨西哥俚语和虚拟式，向 B2 推进。", vi: "Điều hành đội bóng và kinh doanh gia đình: từ ngữ công sở, đàm phán, tiếng lóng Mexico và thức giả định; tiến tới B2." } },
     { show: "西班牙本土西语剧待定", showVi: "Phim Tây Ban Nha chưa chọn", status: "planned", span: { zh: "后续阶段", vi: "Giai đoạn sau" },
       goal: { zh: "学习西班牙本土西语：vosotros、发音（区分 c / z 与 s）和用词差异。", vi: "Học tiếng Tây Ban Nha ở Tây Ban Nha: vosotros, phát âm (phân biệt c / z với s) và khác biệt từ vựng." } },
+  ],
+  yue: [
+    { show: "愛·回家之開心速遞", showId: "kai-xin-su-di", status: "now", span: { zh: "第 1 年 · 第 1–40 集", vi: "Năm 1 · tập 1–40" },
+      goal: { zh: "香港家庭处境剧打底：日常粤语口语、家庭称呼、句末语气词和 咗 / 緊 / 過；能听懂家常对话。", vi: "Xây nền tảng bằng phim sitcom gia đình Hồng Kông: khẩu ngữ Quảng Đông hằng ngày, xưng hô gia đình, trợ từ cuối câu và 咗 / 緊 / 過; nghe hiểu hội thoại trong nhà." } },
+    { show: "愛·回家之開心速遞 41–100", showVi: "愛·回家之開心速遞 tập 41–100", status: "planned", span: { zh: "第 2 年 · 第二批", vi: "Năm 2 · đợt thứ hai" },
+      goal: { zh: "同一部剧的第 41–100 集（下一批数据）：更多职场、邻里和俚语，少开中文行，练习跟读和听写。", vi: "Tập 41–100 của cùng bộ phim (đợt dữ liệu tiếp theo): thêm công sở, hàng xóm và tiếng lóng; ít bật dòng tiếng Trung hơn, luyện nói đuổi và nghe chép." } },
   ],
 };

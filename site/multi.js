@@ -82,7 +82,13 @@ const isYt = (show) => show.source === "youtube-official";
 const ytUrl = (id, ms = 0) => `https://www.youtube.com/watch?v=${id}` + (ms > 0 ? `&t=${Math.max(0, Math.floor(ms / 1000) - 2)}s` : "");
 const go = (show, parts) => href({ lang: show.language, show: show.id, ...parts });
 const channelName = (show) => (uiLang() === "vi" ? show.channelVi || show.channel : show.channel);
-const showTitle = (show) => (show.language === "zh" ? `《${show.titleNative}》` : show.titleNative);
+const showTitle = (show) => (show.language === "zh" || show.language === "yue" ? `《${show.titleNative}》` : show.titleNative);
+// Reading lines (py pinyin, jp jyutping, reading kana) and their lang attributes; yue lines use zh-HK so browsers pick
+// Hong Kong glyphs and Cantonese voices.
+export const READINGS = ["py", "jp", "reading"];
+const LANG_ATTR = { py: "zh-Latn-pinyin", jp: "yue-Latn-jyutping", reading: "ja-Hira", yue: "zh-HK" };
+export const langAttr = (k) => LANG_ATTR[k] || k;
+const readingOf = (p) => p.py || p.jp || p.reading;
 function epLabel(show, e) {
   return isYt(show) ? t("ep.title", { n: e.n }) : `${e.code}${e.title ? " · " + e.title : ""}`;
 }
@@ -102,6 +108,7 @@ function watchPanel(show) {
   if (isYt(show)) {
     return h("section", { class: "panel notice reveal" },
       h("p", {}, t(show.distributor ? "show.licensedNote" : "show.officialNote", { channel: channelName(show) || "YouTube" })),
+      show.sourceNote ? h("p", {}, t(show.sourceNote)) : null,
       h("div", { class: "actions" },
         show.playlist ? h("a", { class: "btn", href: `https://www.youtube.com/playlist?list=${show.playlist}`, target: "_blank", rel: "noopener" }, t(show.distributor ? "show.playlistLicensed" : "show.playlist")) : null,
         ...tutorialButtons(show)));
@@ -156,8 +163,8 @@ function phraseCard(show, p, ep) {
   const x = explainOf(show, p, env.prefs());
   const front = h("div", { class: "face front" },
     h("div", { class: "card-top" }, p.level ? h("span", { class: "tag level" }, p.level) : null, h("span", { class: "tag" }, t("card.at", { ep: isYt(show) ? t("ep.title", { n: p.ep }) : p.code, t: fmt(p.start) }))),
-    h("p", { class: "vi phrase-" + show.language }, p.phrase),
-    (p.py || p.reading) ? h("p", { class: "reading" }, p.py || p.reading) : null,
+    h("p", { class: "vi phrase-" + show.language, lang: langAttr(show.language) }, p.phrase),
+    readingOf(p) ? h("p", { class: "reading", lang: langAttr(p.py ? "py" : p.jp ? "jp" : "reading") }, readingOf(p)) : null,
     h("div", { class: "actions" }, ...clipButtons(p),
       h("button", { class: "btn primary", type: "button", onclick: (e) => { e.stopPropagation(); setFlipped(card, front, back, true); } }, t("card.show"))),
     h("p", { class: "flip-hint" }, t("card.hint")));
@@ -175,7 +182,7 @@ function phraseCard(show, p, ep) {
 
 // ---- views ----
 // Languages with several ready shows get a written long-track summary instead of "this show, then {next}".
-const LONG_BLURB = { zh: "show.longBlurbZh", en: "show.longBlurbEn", es: "show.longBlurbEs" };
+const LONG_BLURB = { zh: "show.longBlurbZh", en: "show.longBlurbEn", es: "show.longBlurbEs", yue: "show.longBlurbYue" };
 async function viewShow(show) {
   const st = store(show.id);
   await Promise.all([loadPublic(show), loadIndex(show)]);
@@ -221,8 +228,7 @@ async function viewEpisodes(show) {
 export function defaultToggles(show, prefs, langs = readerLanguages(show, prefs)) {
   const ex = prefs.explainLang;
   const on = { [show.language]: true };
-  if (langs.includes("py")) on.py = true;
-  if (langs.includes("reading")) on.reading = true;
+  for (const k of READINGS) if (langs.includes(k)) on[k] = true;
   if (show.language !== ex && langs.includes(ex)) on[ex] = true;
   else if (ex === "vi" && !langs.includes(ex) && show.language !== "zh" && langs.includes("zh")) on.zh = true;
   else if (langs.includes("en") && show.language !== "en") on.en = true;
@@ -284,11 +290,11 @@ async function viewEp(show, n) {
     const ts = isYt(show) && e.youtubeId
       ? h("a", { class: "ts", href: ytUrl(e.youtubeId, L.start), target: "_blank", rel: "noopener" }, fmt(L.start))
       : h("span", { class: "ts", title: t("show.timesApprox") }, fmt(L.start));
-    list.append(h("li", { "data-langs": langs.filter((k) => L[k]).join(" ") }, ts, h("div", { class: "stack" }, langs.filter((k) => L[k]).map((k) => h("span", { class: "l-" + k, lang: k === "py" ? "zh-Latn-pinyin" : k === "reading" ? "ja-Hira" : k }, L[k])))));
+    list.append(h("li", { "data-langs": langs.filter((k) => L[k]).join(" ") }, ts, h("div", { class: "stack" }, langs.filter((k) => L[k]).map((k) => h("span", { class: "l-" + k, lang: langAttr(k) }, L[k])))));
   }
   applyToggles();
   out.push(h("section", { class: "panel reveal" }, h("h2", {}, t("ep.transcript")),
-    h("p", { class: "muted" }, isYt(show) ? t(show.zhAsr ? "ep.noteYoutubeAsr" : "ep.noteYoutube") : `${t("ep.noteText")} ${t("show.timesApprox")}`), toggles, list));
+    h("p", { class: "muted" }, isYt(show) ? t(show.yueAsr ? "ep.noteYoutubeYue" : show.zhAsr ? "ep.noteYoutubeAsr" : "ep.noteYoutube") : `${t("ep.noteText")} ${t("show.timesApprox")}`), toggles, list));
   out.push(nav);
   return out;
 }
@@ -406,7 +412,7 @@ async function viewReview(show) {
   const e = epList(show).find((x) => x.n === p.ep);
   const isNew = !st.srs[id]; const x = explainOf(show, p, env.prefs());
   const back = h("div", { class: "back", hidden: true },
-    h("p", { class: "vi" }, p.phrase), (p.py || p.reading) ? h("p", { class: "reading" }, p.py || p.reading) : null,
+    h("p", { class: "vi", lang: langAttr(show.language) }, p.phrase), readingOf(p) ? h("p", { class: "reading", lang: langAttr(p.py ? "py" : p.jp ? "jp" : "reading") }, readingOf(p)) : null,
     x.meaning ? h("p", { class: "zh" }, h("b", {}, x.meaning)) : null, x.explain ? h("p", { class: "usage" }, x.explain) : null,
     ...sourceLines(show, p), h("div", { class: "actions" }, timeLink(show, e, p.start)),
     h("div", { class: "actions grades" }, ["again", "hard", "good", "easy"].map((g) =>

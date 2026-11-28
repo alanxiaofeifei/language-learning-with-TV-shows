@@ -5,10 +5,10 @@ import {
   languageById, showsForLanguage, href, matchRoute, isComingLanguage, safeDecode, isMultiShow, showDataBase,
 } from '../site/lib/catalog.js';
 
-test('catalog: vi, zh, en, fr, ja, es ready; yue placeholder with planned picks', () => {
+test('catalog: vi, zh, en, fr, ja, es, yue ready', () => {
   assert.deepEqual(LANGUAGES.map((l) => l.id), ['vi', 'zh', 'en', 'fr', 'ja', 'es', 'yue']);
   const ready = LANGUAGES.filter((l) => l.status === 'ready').map((l) => l.id);
-  assert.deepEqual(ready, ['vi', 'zh', 'en', 'fr', 'ja', 'es']);
+  assert.deepEqual(ready, ['vi', 'zh', 'en', 'fr', 'ja', 'es', 'yue']);
   assert.deepEqual(languageById('vi').shows, ['ve-nha-di-con']);
   assert.deepEqual(languageById('zh').shows, ['dou-ting-hao', 'huan-le-song']);
   assert.deepEqual(languageById('en').shows, ['friends', 'seinfeld', 'silicon-valley', 'desperate-housewives']);
@@ -26,7 +26,8 @@ test('catalog: vi, zh, en, fr, ja, es ready; yue placeholder with planned picks'
   assert.match(titles('es'), /西班牙本土/);
   assert.doesNotMatch(titles('es'), /Club de Cuervos|La casa de las flores/);
   assert.match(languageById('es').variant, /墨西哥/);
-  assert.match(titles('yue'), /愛·回家之開心速遞/);
+  assert.deepEqual(languageById('yue').shows, ['kai-xin-su-di']);
+  assert.doesNotMatch(titles('yue'), /愛·回家之開心速遞/);
   assert.deepEqual(languageById('en').planned, []);
   assert.doesNotMatch(titles('zh'), /欢乐颂/); assert.match(titles('zh'), /我们与恶的距离/);
   assert.match(titles('vi'), /Gạo nếp gạo tẻ/);
