@@ -7,6 +7,8 @@ Chinese sources (huan-le-song: --langs vi) get the official English cue of each 
 Cantonese source (kai-xin-su-di: default --langs zh,vi): zh is filled only where the official written track left
 it empty (Cantonese -> Mandarin); a line's existing official zh is never overwritten and is shown to the model as
 context for the vi translation. Lines with official zh but no yue (speech the ASR missed) get vi from the zh.
+Vietnamese source (gao-nep-gao-te: --langs zh): Southern colloquial Vietnamese -> natural simplified Chinese; character
+names stay in Vietnamese (with tone marks) so the learner recognises them in the audio, kinship terms by meaning.
 """
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +18,7 @@ from llm import chat_json, USED
 NAMES = {"zh": "简体中文（自然口语，像国内字幕组，不要翻译腔）", "vi": "越南语（北越河内自然口语，称呼按人物关系用 anh/chị/em/mình/cậu/tớ 等）",
          "en": "English (natural spoken)"}
 
-SOURCE_NAMES = {"ja": "日语", "fr": "法国法语", "es": "拉美西班牙语（墨西哥）"}
+SOURCE_NAMES = {"ja": "日语", "fr": "法国法语", "es": "拉美西班牙语（墨西哥）", "vi": "越南语（南越口语）"}
 
 def system(c, langs):
     want = "；".join(f"{k} = {NAMES[k]}" for k in langs)
@@ -27,6 +29,9 @@ def system(c, langs):
     if source == "zh":           # Chinese drama: Hán-Việt names in Vietnamese; English-named characters keep them
         label, names = "中文", "越南语里用汉越音（如 樊胜美 → Phàn Thắng Mỹ），本来用英文名的人物（如 安迪 → Andy）用英文名"
         if "en" in c["langs"]: names += "；行尾〔英文〕是官方英文字幕，只作理解参考，不要输出"
+    if source == "vi":           # Southern Vietnamese drama -> Chinese for a Mandarin-native learner
+        names = ("保留越南语原名并带声调符号（如 Hân、Hương），不要音译成汉字；称呼（anh/chị/em/má/ba/cô/dì/ông/bà/con）"
+                 "按人物关系和语气译成自然的中文（哥/姐/妈/爸/阿姨…），nghen/nha/hả/nè 这类南部语气词译出语气，不要硬译")
     if source == "yue":          # Hong Kong Cantonese: zh = Mandarin written Chinese, names in Hán-Việt for vi
         label = "香港粤语口语"
         names = ("中文里照写原名；越南语里用汉越音（如 熊若水 → Hùng Nhược Thủy），“阿X”“X仔”这类昵称可保留汉越音或按意思称呼；"
