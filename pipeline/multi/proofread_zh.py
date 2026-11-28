@@ -2,7 +2,7 @@
 
 Usage: python pipeline/multi/proofread_zh.py SHOW_ID WORKDIR [--only EP01,EP02|1-5] [--batch 60] [--force]
 One script, three language profiles (PROFILES), picked from the show config:
-  zh  (zhAsr, huan-le-song): subs/<id>.zh-Hans.asr.json3 (asr_zh.py) + official English track subs/<id>.en.json3.
+  zh  (zhAsr, huan-le-song): subs/<id>.zh-Hans.asr.json3 (asr_sensevoice.py) + official English track subs/<id>.en.json3.
   yue (yueAsr, kai-xin-su-di): subs/<id>.yue.asr.json3 (asr_yue.py) + official zh-HK track subs/<id>.zh-HK.json3,
       which is WRITTEN standard Chinese (粵語中字): context for names and meaning only. The model must keep the
       SPOKEN Cantonese wording (佢/唔/咁/嘅/咗/㗎 ...) in Hong Kong traditional characters, never rewrite it into
@@ -18,6 +18,7 @@ garbage, mechanical repeats, "subscribe" boilerplate) and fix punctuation. Cue c
 model returns [idx, text] pairs, an idx it does not return (or one outside the batch) keeps the ASR text, and a cue is
 dropped only when the model returns "" for it. A reply far longer than the ASR cue (> 2x + 8 chars: text moved in
 from neighbours) is rejected and the ASR text kept.
+A reply without a list under "t" is retried twice. If all attempts fail, the checkpoint stays at this batch.
 Output is json3 with a "proofread" block (asrSha1, counts, providers); ingest_youtube_json3.py only accepts
 files carrying it, so a blank or written official track can never be ingested as the target by mistake. Episodes
 whose output matches the current ASR file are skipped; progress inside an episode is checkpointed after every batch
@@ -31,6 +32,7 @@ from vi_text import auto_caption_cues, is_boilerplate
 
 EN_PAD_MS = 3000          # official cues this close to a batch's span are given as context
 CTX_LINES = 3             # previous (already proofread) lines given as context
+RETRIES = 2               # extra calls for a batch whose reply is malformed; then the episode stops unfinished
 
 # Per target language: config flag, file suffixes (subs/<id><suffix>), meta key for the reference cue count.
 PROFILES = {
@@ -152,13 +154,18 @@ def user_prompt(chunk, en, ctx, lang="zh"):
 
 _KEY_DROP = re.compile(r"[\s\W_]+", re.UNICODE)
 
+class BadReply(ValueError):
+    """A model reply without a list under "t" (e.g. {"error": ...}): the batch failed, nothing is merged."""
+
 def apply(chunk, reply, fixed, stats, copies=()):
     """Merge one batch reply into fixed {idx: text}; only idx inside the chunk count. copies: official texts a
     reply must not simply reproduce (yue: the written zh-HK lines); such a reply is rejected unless the ASR text
     already read the same (punctuation and spaces ignored)."""
+    if not isinstance(reply, dict) or not isinstance(reply.get("t"), list):
+        raise BadReply("malformed reply")
     by = {x["idx"]: x for x in chunk}
     banned = {_KEY_DROP.sub("", t) for t in copies} - {""}
-    for row in (reply or {}).get("t", []) or []:
+    for row in reply["t"]:
         if not isinstance(row, list) or len(row) < 2 or not isinstance(row[1], str): continue
         try: i = int(row[0])
         except (TypeError, ValueError): continue
@@ -185,10 +192,20 @@ def proofread(c, p, batch):
         chunk = cues[b:b + batch]
         ctx = [fixed.get(x["idx"], x["text"]) for x in cues[max(0, b - CTX_LINES):b]]
         ctx = [t for t in ctx if t]
-        USED.clear()
-        reply = chat_json(sysmsg, user_prompt(chunk, en, ctx, lang), temperature=0.1)
-        providers |= USED
-        apply(chunk, reply, fixed, stats, [e["text"] for e in near_refs(chunk, en)] if lang == "yue" else ())
+        user = user_prompt(chunk, en, ctx, lang)
+        copies = [e["text"] for e in near_refs(chunk, en)] if lang == "yue" else ()
+        for attempt in range(RETRIES + 1):
+            USED.clear()
+            reply = chat_json(sysmsg, user, temperature=0.1)
+            providers |= USED
+            try:
+                apply(chunk, reply, fixed, stats, copies)
+                break
+            except BadReply as e:
+                print(f"  batch {b // batch + 1}: {e} (attempt {attempt + 1}/{RETRIES + 1})",
+                      file=sys.stderr, flush=True)
+                if attempt == RETRIES:       # checkpoint stays at this batch; a later run resumes here
+                    raise RuntimeError(f"batch at cue {b}: no valid reply after {RETRIES + 1} attempts") from e
         part.update(next=b + len(chunk), fixed={str(k): v for k, v in fixed.items()},
                     rejected=stats["rejected"], providers=sorted(providers))
         save(p["partial"], part, compact=True)

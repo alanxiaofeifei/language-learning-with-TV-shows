@@ -186,7 +186,7 @@ class OfficialTrack(unittest.TestCase):
         self.assertEqual([(L["yue"], L["zh"]) for L in lines], [("甲", ""), ("乙", "X，Y")])
 
 
-@unittest.skipUnless(HAVE_INGEST, "pypinyin missing")
+@unittest.skipUnless(HAVE_INGEST and HAVE_CC and HAVE_JP, "requires pypinyin, opencc and ToJyutping")
 class IngestGate(unittest.TestCase):
     def test_only_proofread_yue_is_ingested(self):
         with TemporaryDirectory() as tmp:
@@ -201,8 +201,23 @@ class IngestGate(unittest.TestCase):
             self.assertEqual(run()["written"], 1)
             lines = load(os.path.join(tmp, "gen", "EP01.lines.json"))
             self.assertEqual(lines[0]["yue"], "佢喺度。"); self.assertTrue(lines[0]["zh"].startswith("他在"))
-            if HAVE_JP: self.assertEqual(lines[0]["jp"], "keoi5 hai2 dou6。")
-            if HAVE_CC: self.assertEqual(lines[0]["zh"], "他在这里")
+            self.assertEqual(lines[0]["jp"], "keoi5 hai2 dou6。")
+            self.assertEqual(lines[0]["zh"], "他在这里")
+
+    def test_missing_or_blank_official_track(self):
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "playlist.tsv").write_text(f"1\t{VID}\t1300\n", encoding="utf-8")
+            save(str(work / "subs" / f"{VID}.yue.json3"), json3([(0, 1000, "我畫咗粒星。")], proofread={}))
+            output = work / "gen" / "EP01.lines.json"
+            expected = {"written": 0, "skipped": 0, "missing": 1, "unproofread": 0}
+            self.assertEqual(self._run(tmp), expected)
+            self.assertFalse(output.exists())
+
+            output.write_bytes(b'[{"i": 42}]')
+            save(str(work / "subs" / f"{VID}.zh-HK.json3"), json3([(0, 1000, " ")]))
+            self.assertEqual(self._run(tmp), expected)
+            self.assertEqual(output.read_bytes(), b'[{"i": 42}]')
 
     def _run(self, tmp):
         with patch.object(sys, "argv", ["ingest_youtube_json3.py", SHOW, tmp, "--force"]), patch("builtins.print") as out:

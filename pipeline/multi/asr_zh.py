@@ -1,10 +1,11 @@
 """Whisper ASR (faster-whisper) of the official audio -> YouTube-json3-shaped subs/<id>.<lang>.asr.json3.
 
 Usage: python pipeline/multi/asr_zh.py SHOW_ID WORKDIR [--only EP01,EP02|1-5] [--threads 8]
-                                       [--model large-v3-turbo] [--wait] [--force]
+                                       [--model large-v3-turbo] [--wait] [--force] [--allow-whisper]
 One script, two language profiles (PROFILES), picked from the show config:
   zh (zhAsr, huan-le-song): Mandarin, the upload's zh caption track is blank -> subs/<id>.zh-Hans.asr.json3.
   vi (viAsr, gao-nep-gao-te): Southern Vietnamese, only noisy YouTube auto captions exist -> subs/<id>.vi.asr.json3.
+Shows configured with "asr": "sensevoice" use asr_sensevoice.py. Pass --allow-whisper to override.
 Settings: int8 on CPU, beam 5, vad_filter, condition_on_previous_text False, an initial prompt in the target language.
 The audio is decoded to 16 kHz mono PCM through ffmpeg + numpy (passing the m4a path to transcribe() fails on this
 box). Reads audio/<id>.m4a, writes one event per Whisper segment ({tStartMs, dDurationMs, segs:[{utf8}]}),
@@ -59,10 +60,13 @@ def main():
     ap.add_argument("--model", default="large-v3-turbo")
     ap.add_argument("--wait", action="store_true", help="wait for audio still downloading instead of skipping")
     ap.add_argument("--poll", type=float, default=20.0)
+    ap.add_argument("--allow-whisper", action="store_true", help='run even if the show sets "asr": "sensevoice"')
     ap.add_argument("--force", action="store_true"); a = ap.parse_args()
     c = cfg(a.show); prof = profile(c)
     if not prof: sys.exit("asr_zh is for youtube-official shows with zhAsr (zh) or viAsr (vi)")
     lang = c["target"]
+    if c.get("asr", "whisper") != "whisper" and not a.allow_whisper:
+        sys.exit(f"{a.show} uses asr={c['asr']}: run asr_sensevoice.py (or pass --allow-whisper)")
     todo = []; skipped = 0
     for ep in select(episodes(a.show, a.work), a.only):
         if os.path.exists(asr_path(a.work, ep["youtubeId"], lang)) and not a.force: skipped += 1; continue

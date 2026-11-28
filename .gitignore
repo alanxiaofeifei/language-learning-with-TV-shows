@@ -11,5 +11,6 @@ site/private/
 *.mp3
 *.lines.json
 *.phrases.json
+*.partial.json
 !site/archive/5s-online/**/*.mp3
 *.tmp
