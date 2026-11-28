@@ -80,7 +80,7 @@ def apply(chunk, reply, fixed, stats):
     """Merge one batch reply into fixed {idx: text}; only idx inside the chunk count. {"t": []} is valid (nothing
     to change); a reply without a list under "t" raises BadReply before anything is merged."""
     if not isinstance(reply, dict) or not isinstance(reply.get("t"), list):
-        raise BadReply(f"reply without a list under 't': {str(reply)[:200]}")
+        raise BadReply("malformed reply")
     by = {x["idx"]: x for x in chunk}
     for row in reply["t"]:
         if not isinstance(row, list) or len(row) < 2 or not isinstance(row[1], str): continue
@@ -113,7 +113,7 @@ def proofread(c, p, batch):
             providers |= USED
             try: apply(chunk, reply, fixed, stats); break
             except BadReply as e:
-                print(f"  batch {b // batch + 1}: malformed reply (attempt {attempt + 1}/{RETRIES + 1}): {e}",
+                print(f"  batch {b // batch + 1}: {e} (attempt {attempt + 1}/{RETRIES + 1})",
                       file=sys.stderr, flush=True)
                 if attempt == RETRIES:       # checkpoint stays at this batch; a later run resumes here
                     raise RuntimeError(f"batch at cue {b}: no valid reply after {RETRIES + 1} attempts") from e

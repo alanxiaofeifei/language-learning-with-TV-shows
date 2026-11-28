@@ -223,7 +223,8 @@ class Proofread(unittest.TestCase):
         chunk = [{"idx": 0, "start": 0, "dur": 1, "text": "好的"}]
         for bad in ({"error": "x"}, {"t": None}, {"t": {"0": "好"}}, [], None, "t"):
             fixed = {}
-            with self.assertRaises(proofread_zh.BadReply): proofread_zh.apply(chunk, bad, fixed, {"rejected": 0})
+            with self.assertRaisesRegex(proofread_zh.BadReply, "^malformed reply$"):
+                proofread_zh.apply(chunk, bad, fixed, {"rejected": 0})
             self.assertEqual(fixed, {})
         fixed = {}; proofread_zh.apply(chunk, {"t": []}, fixed, {"rejected": 0}); self.assertEqual(fixed, {})
 

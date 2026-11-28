@@ -5,8 +5,7 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 fail=0
-files=$( { git ls-files; git diff --cached --name-only --diff-filter=AM; } | sort -u)
-
+files=$(git -c core.quotepath=false ls-files)
 bad_paths=$(printf '%s\n' "$files" | grep -E '^site/private/|\.(srt|mp3|m4a|webm|json3)$|\.(lines|phrases|partial)\.json$' | grep -vE '^site/archive/5s-online/.*\.mp3$' || true)
 if [ -n "$bad_paths" ]; then echo "private/media files tracked:"; echo "$bad_paths"; fail=1; fi
 

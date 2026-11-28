@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -53,7 +53,9 @@ test('path scan flags a tracked checkpoint (*.partial.json) and lines/phrases fi
   writeFileSync(join(cwd, 'ok.json'), '{}\n');
   git('add', 'ok.json');
   assert.equal(spawnSync('bash', [script], options).status, 0);
-  for (const name of ['vidA.zh-Hans.proofread.partial.json', 'EP01.lines.json']) {
+  git('config', 'core.quotepath', 'true');
+  mkdirSync(join(cwd, '欢乐颂'));
+  for (const name of ['vidA.zh-Hans.proofread.partial.json', 'EP01.lines.json', '欢乐颂/ep.partial.json']) {
     writeFileSync(join(cwd, name), '{}\n');
     git('add', '-f', name);
     const r = spawnSync('bash', [script], options);
