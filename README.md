@@ -14,5 +14,5 @@
 
 ```sh
 npm ci && npm test
-npx wrangler deploy --env preview   # 预览站 tv-preview.alanzhu.dev
+npx wrangler dev   # 本地测试，没有预览环境
 ```
