@@ -1,8 +1,8 @@
 // Static site + defence-in-depth for /private/*: Cloudflare Access protects the path at the edge,
 // and this Worker re-checks the Access JWT so private assets never leak through another hostname.
-import { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, InviteeError, listInvitees, normalizeEmail, requestPolicy } from "./invitees.js";
+import { prepareAdd, prepareRemove, buildPolicyUpdate, csrfTokenFor, InviteeError, listInvitees, normalizeEmail, requestPolicy } from "./invitees.js";
 import { inviteesPage } from "./invitees-page.js";
-export { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, maskEmail, normalizeEmail } from "./invitees.js";
+export { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, normalizeEmail } from "./invitees.js";
 
 let jwksCache = { at: 0, team: "", keys: [] };
 const JWKS_TTL_MS = 3600_000;
@@ -93,6 +93,7 @@ export function prefsFor(email, rawMap) {
 }
 
 const adminHeaders = {
+  "X-Content-Type-Options": "nosniff",
   "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
 };
 
@@ -106,13 +107,17 @@ const adminMethods = new Map([
 ]);
 
 async function handleAdmin(request, env, url) {
-  const configured = [env.ACCESS_TEAM_DOMAIN, env.ADMIN_ACCESS_AUD, env.ADMIN_EMAIL, env.CF_ACCOUNT_ID,
-    env.TV_POLICY_ID, env.CF_ACCESS_API_TOKEN].every((v) => typeof v === "string" && v.trim());
-  if (!configured) return adminJson({ error: "not_configured", message: "未配置" }, 503);
+  const config = {};
+  for (const key of ["ADMIN_ACCESS_AUD", "ADMIN_EMAIL", "CF_ACCOUNT_ID", "TV_POLICY_ID", "CF_ACCESS_API_TOKEN", "ACCESS_TEAM_DOMAIN"]) {
+    config[key] = typeof env[key] === "string" ? env[key].trim() : "";
+  }
+  if (!Object.values(config).every(Boolean) || config.ADMIN_ACCESS_AUD === env.ACCESS_AUD?.trim()) {
+    return adminJson({ error: "not_configured", message: "未配置" }, 503);
+  }
 
   const token = tokenFrom(request);
-  const payload = await verifyAccess(token, { team: env.ACCESS_TEAM_DOMAIN, aud: env.ADMIN_ACCESS_AUD }).catch(() => null);
-  if (normalizeEmail(payload?.email) !== normalizeEmail(env.ADMIN_EMAIL)) {
+  const payload = await verifyAccess(token, { team: config.ACCESS_TEAM_DOMAIN, aud: config.ADMIN_ACCESS_AUD }).catch(() => null);
+  if (normalizeEmail(payload?.email) !== normalizeEmail(config.ADMIN_EMAIL)) {
     return adminJson({ error: "forbidden", message: "仅管理员可以访问。" }, 403);
   }
   const { method } = request;
@@ -136,18 +141,18 @@ async function handleAdmin(request, env, url) {
     });
   }
   try {
-    let body;
+    let changeInclude;
     if (method === "POST") {
-      body = await request.json().catch(() => null);
-      if (typeof body?.email !== "string") throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");
+      const body = await request.json().catch(() => null);
+      changeInclude = url.pathname === "/admin/invitees/add" ? prepareAdd(body?.email)
+        : prepareRemove(body?.email, body?.confirm, config.ADMIN_EMAIL);
     }
-    let policy = await requestPolicy(env);
-    if (method === "POST") {
-      const include = url.pathname === "/admin/invitees/add" ? applyAdd(policy.include, body.email)
-        : applyRemove(policy.include, body.email, body.confirm, env.ADMIN_EMAIL);
-      policy = await requestPolicy(env, buildPolicyUpdate(policy, include));
+    let policy = await requestPolicy(config);
+    if (changeInclude) {
+      const include = changeInclude(policy.include);
+      policy = await requestPolicy(config, buildPolicyUpdate(policy, include));
     }
-    return adminJson(listInvitees(policy.include, env.ADMIN_EMAIL));
+    return adminJson(listInvitees(policy.include, config.ADMIN_EMAIL));
   } catch (err) {
     if (err instanceof InviteeError) return adminJson({ error: err.code, message: err.message || undefined }, err.status);
     return adminJson({ error: "internal_error" }, 500);

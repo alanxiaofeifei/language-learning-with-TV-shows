@@ -1,11 +1,5 @@
 export const normalizeEmail = (email) => typeof email === "string" ? email.trim().toLowerCase() : "";
 
-export function maskEmail(email) {
-  const value = normalizeEmail(email);
-  const parts = value.split("@");
-  return parts.length === 2 && parts.every(Boolean) ? parts[0][0] + "***@" + parts[1] : "***";
-}
-
 export async function csrfTokenFor(jwt) {
   const bytes = new TextEncoder().encode("tv-admin-csrf:" + jwt);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -25,23 +19,41 @@ const ruleEmail = (rule) => normalizeEmail(rule.email?.email);
 // Keep the local part unquoted and the domain in DNS label form.
 const EMAIL = /^[a-z0-9_%+'-]+(?:\.[a-z0-9_%+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 
-export function applyAdd(include, email) {
-  email = normalizeEmail(email);
+function validatedEmail(value) {
+  const email = normalizeEmail(value);
   if (email.length > 254 || !EMAIL.test(email)) throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");
-  const emails = include.map(ruleEmail).filter(Boolean);
-  if (emails.includes(email)) throw new InviteeError(409, "already_exists", "该邮箱已在名单中。");
-  if (emails.length >= 50) throw new InviteeError(409, "invitee_limit", "最多可添加 50 个邮箱。");
-  return [...include, { email: { email } }];
+  return email;
+}
+
+// Validate the request now, then apply the change to the freshly fetched rules.
+export function prepareAdd(value) {
+  const email = validatedEmail(value);
+  return (include) => {
+    const emails = include.map(ruleEmail).filter(Boolean);
+    if (emails.includes(email)) throw new InviteeError(409, "already_exists", "该邮箱已在名单中。");
+    if (emails.length >= 50) throw new InviteeError(409, "invitee_limit", "最多可添加 50 个邮箱。");
+    return [...include, { email: { email } }];
+  };
+}
+
+export function prepareRemove(value, confirm, adminEmail) {
+  const email = validatedEmail(value);
+  if (normalizeEmail(confirm) !== email) throw new InviteeError(400, "confirmation_mismatch", "确认邮箱与删除目标不一致。");
+  if (email === normalizeEmail(adminEmail)) throw new InviteeError(409, "admin_protected", "管理员邮箱不可删除。");
+  return (include) => {
+    const remaining = include.filter((rule) => ruleEmail(rule) !== email);
+    if (remaining.length === include.length) throw new InviteeError(404, "email_not_found", "名单中没有该邮箱。");
+    if (!remaining.some(ruleEmail)) throw new InviteeError(409, "last_email", "必须至少保留一个邮箱。");
+    return remaining;
+  };
+}
+
+export function applyAdd(include, email) {
+  return prepareAdd(email)(include);
 }
 
 export function applyRemove(include, email, confirm, adminEmail) {
-  email = normalizeEmail(email);
-  if (!email || normalizeEmail(confirm) !== email) throw new InviteeError(400, "confirmation_mismatch", "确认邮箱与删除目标不一致。");
-  if (email === normalizeEmail(adminEmail)) throw new InviteeError(409, "admin_protected", "管理员邮箱不可删除。");
-  const remaining = include.filter((rule) => ruleEmail(rule) !== email);
-  if (remaining.length === include.length) throw new InviteeError(404, "email_not_found", "名单中没有该邮箱。");
-  if (!remaining.some(ruleEmail)) throw new InviteeError(409, "last_email", "必须至少保留一个邮箱。");
-  return remaining;
+  return prepareRemove(email, confirm, adminEmail)(include);
 }
 
 export function listInvitees(include, adminEmail) {
@@ -50,7 +62,7 @@ export function listInvitees(include, adminEmail) {
   return { invitees, count: invitees.length };
 }
 
-// PUT replaces the policy. Copy writable fields only, including explicit false/null values.
+// PUT replaces the policy. Copy non-null writable fields, preserving false, zero, and empty values.
 const WRITABLE = [
   "name", "decision", "exclude", "require", "session_duration", "approval_groups",
   "approval_required", "isolation_required", "purpose_justification_required",
@@ -60,7 +72,7 @@ const WRITABLE = [
 export function buildPolicyUpdate(policy, include) {
   const update = { include };
   for (const field of WRITABLE) {
-    if (Object.hasOwn(policy, field)) update[field] = policy[field];
+    if (Object.hasOwn(policy, field) && policy[field] != null) update[field] = policy[field];
   }
   return update;
 }
@@ -71,7 +83,7 @@ function validRule(rule) {
   return !Object.hasOwn(rule, "email") || Boolean(ruleEmail(rule));
 }
 
-export async function requestPolicy(env, update, fetchImpl = env.__fetch ?? fetch) {
+export async function requestPolicy(env, update) {
   const url = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(env.CF_ACCOUNT_ID)
     + "/access/policies/" + encodeURIComponent(env.TV_POLICY_ID);
   const headers = { Authorization: "Bearer " + env.CF_ACCESS_API_TOKEN };
@@ -82,7 +94,7 @@ export async function requestPolicy(env, update, fetchImpl = env.__fetch ?? fetc
     options.body = JSON.stringify(update);
   }
   try {
-    const res = await fetchImpl(url, options);
+    const res = await fetch(url, { ...options, signal: AbortSignal.timeout(10_000) });
     if (!res.ok) throw new Error();
     const { success, result } = await res.json();
     if (success !== true || typeof result?.name !== "string" || !result.name || result.decision !== "allow"

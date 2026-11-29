@@ -12,9 +12,9 @@ Alan 登录生产站的 `/admin/invitees` 后，可以查看、添加和删除�
 
 ## 生产部署清单
 
-1. 在 Cloudflare Zero Trust 的 Access 应用中创建自托管应用 **TV study invitee admin**，域名和路径为 `tv.alanzhu.dev/admin`，覆盖其子路径。会话时长建议设为 1 小时。
+1. 在 Cloudflare Zero Trust 的 Access 应用中创建自托管应用 **TV study invitee admin**，域名和路径为 `tv.alanzhu.dev/admin`，覆盖其子路径。会话时长建议设为 1 小时。在该应用的 Cookie 设置中开启 **Path attribute**，将管理会话的 `CF_Authorization` Cookie 限定在 `/admin`。若未开启，登录管理页或私有内容时可能覆盖另一边的会话，切换页面会被要求重新登录，已打开的管理页也可能因登录重定向而提交失败。
 2. 为该应用创建独立的 Allow 策略。Include 只填 Alan 的邮箱，Require 指定 Google 登录方式。确认该应用只关联这条管理员策略。
-3. 将新应用的 Application Audience (AUD) 填入 `wrangler.jsonc` 生产 vars 的 `ADMIN_ACCESS_AUD`。核对 `CF_ACCOUNT_ID` 和 `TV_POLICY_ID` 指向共享的私有内容策略。保留预览环境的配置。
+3. 将新应用的 Application Audience (AUD) 填入 `wrangler.jsonc` 生产 vars 的 `ADMIN_ACCESS_AUD`，确认它与私有应用的 `ACCESS_AUD` 不同。核对 `CF_ACCOUNT_ID` 和 `TV_POLICY_ID` 指向共享的私有内容策略。保留预览环境的配置。
 4. 创建 Cloudflare API token，权限选 **Account › Access: Apps and Policies › Edit**，账户资源只选本账户。可设置到期日并安排轮换。将 token 保存在 1Password。
 5. 在生产 Worker 上分别运行以下命令，在交互提示中输入值。避免把值写进命令、日志或仓库。
 
@@ -30,7 +30,7 @@ Alan 登录生产站的 `/admin/invitees` 后，可以查看、添加和删除�
 - 匿名访问生产首页应为 200。匿名访问 `/private/data/index.json` 应以 302 跳转到 `alaninsights.cloudflareaccess.com`。匿名打开管理页或其列表接口应进入管理应用的 Access 登录流程。
 - 用普通受邀人的 Google 账户确认可访问私有内容，但无法打开管理页或读取列表。用 Alan 的账户登录管理应用，核对名单和「你（管理员）」标识。
 - 经 Alan 授权，用他控制的测试邮箱添加一条记录。刷新页面，再对照 Cloudflare 策略确认邮箱出现、Google 登录要求和其他规则保留。确认重复添加返回 409。删除同一测试邮箱并刷新核对。
-- 管理响应均应带 `Cache-Control: no-store`、`X-Robots-Tag: noindex`、`X-Frame-Options: DENY` 和 `Referrer-Policy: no-referrer`。管理页还应带使用 nonce 的 CSP。在有效管理会话中，缺少 CSRF 请求头的写请求应返回 403。预览的管理路径应返回 503。
+- 管理响应均应带 `Cache-Control: no-store`、`X-Robots-Tag: noindex`、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff` 和 `Referrer-Policy: no-referrer`。管理页还应带使用 nonce 的 CSP。在有效管理会话中，缺少 CSRF 请求头的写请求应返回 403。预览的管理路径应返回 503。
 
 ## Token 权限与回滚
 
