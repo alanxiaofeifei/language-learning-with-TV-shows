@@ -1,5 +1,9 @@
 // Static site + defence-in-depth for /private/*: Cloudflare Access protects the path at the edge,
 // and this Worker re-checks the Access JWT so private assets never leak through another hostname.
+import { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, InviteeError, listInvitees, normalizeEmail, requestPolicy } from "./invitees.js";
+import { inviteesPage } from "./invitees-page.js";
+export { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, maskEmail, normalizeEmail } from "./invitees.js";
+
 let jwksCache = { at: 0, team: "", keys: [] };
 const JWKS_TTL_MS = 3600_000;
 const JWKS_MIN_REFRESH_MS = 60_000; // an unknown kid forces a refetch, at most once a minute
@@ -88,9 +92,75 @@ export function prefsFor(email, rawMap) {
   return out;
 }
 
+const adminHeaders = {
+  "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+};
+
+function adminJson(value, status = 200, headers = {}) {
+  return Response.json(value, { status, headers: { ...adminHeaders, ...headers } });
+}
+
+const adminMethods = new Map([
+  ["/admin/invitees", "GET, HEAD"], ["/admin/invitees/list", "GET, HEAD"],
+  ["/admin/invitees/add", "POST"], ["/admin/invitees/remove", "POST"],
+]);
+
+async function handleAdmin(request, env, url) {
+  const configured = [env.ACCESS_TEAM_DOMAIN, env.ADMIN_ACCESS_AUD, env.ADMIN_EMAIL, env.CF_ACCOUNT_ID,
+    env.TV_POLICY_ID, env.CF_ACCESS_API_TOKEN].every((v) => typeof v === "string" && v.trim());
+  if (!configured) return adminJson({ error: "not_configured", message: "未配置" }, 503);
+
+  const token = tokenFrom(request);
+  const payload = await verifyAccess(token, { team: env.ACCESS_TEAM_DOMAIN, aud: env.ADMIN_ACCESS_AUD }).catch(() => null);
+  if (normalizeEmail(payload?.email) !== normalizeEmail(env.ADMIN_EMAIL)) {
+    return adminJson({ error: "forbidden", message: "仅管理员可以访问。" }, 403);
+  }
+  const { method } = request;
+  if (method === "POST") {
+    const type = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+    if (type !== "application/json" || request.headers.get("Origin") !== url.origin
+        || request.headers.get("X-CSRF-Token") !== await csrfTokenFor(token)) {
+      return adminJson({ error: "forbidden", message: "请求验证失败，请刷新管理页。" }, 403);
+    }
+  }
+  const allowed = adminMethods.get(url.pathname);
+  if (!["GET", "HEAD", "POST"].includes(method) || (allowed && !allowed.split(", ").includes(method))) {
+    return adminJson({ error: "method_not_allowed" }, 405, { Allow: allowed ?? "GET, HEAD, POST" });
+  }
+  if (!allowed) return adminJson({ error: "not_found" }, 404);
+  if (url.pathname === "/admin/invitees") {
+    const nonce = crypto.randomUUID().replaceAll("-", "");
+    const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`;
+    return new Response(inviteesPage(nonce, await csrfTokenFor(token)), {
+      headers: { ...adminHeaders, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp },
+    });
+  }
+  try {
+    let body;
+    if (method === "POST") {
+      body = await request.json().catch(() => null);
+      if (typeof body?.email !== "string") throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");
+    }
+    let policy = await requestPolicy(env);
+    if (method === "POST") {
+      const include = url.pathname === "/admin/invitees/add" ? applyAdd(policy.include, body.email)
+        : applyRemove(policy.include, body.email, body.confirm, env.ADMIN_EMAIL);
+      policy = await requestPolicy(env, buildPolicyUpdate(policy, include));
+    }
+    return adminJson(listInvitees(policy.include, env.ADMIN_EMAIL));
+  } catch (err) {
+    if (err instanceof InviteeError) return adminJson({ error: err.code, message: err.message || undefined }, err.status);
+    return adminJson({ error: "internal_error" }, 500);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
+      const res = await handleAdmin(request, env, url);
+      return request.method === "HEAD" ? new Response(null, res) : res;
+    }
     if (url.pathname.startsWith("/private/") || url.pathname === "/private") {
       let payload = null;
       try { payload = await verifyAccess(tokenFrom(request), { team: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD }); } catch { payload = null; }
