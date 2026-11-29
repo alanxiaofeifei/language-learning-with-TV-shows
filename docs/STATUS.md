@@ -1,6 +1,13 @@
 # STATUS
 
-Updated 2026-11-29 (Asia/Saigon, UTC+7).
+Updated 2026-11-30 (Asia/Saigon, UTC+7).
+
+## 受邀人管理入口 /admin/invitees (feat/invitee-admin, 2026-11-30) — PR 已开，未部署
+
+- **名单唯一来源**：Cloudflare Access 可复用策略「TV study: Alan + Linh via Google」（`TV_POLICY_ID`）的 include 邮箱规则，require = Google 登录方式；同时挂在「TV study private」和孤立的「TV study private (preview)」上。无 Access Group；Worker 不维护允许列表，`USER_PREFS` 只管显示偏好。管理入口直接 GET/PUT 这条策略，不另存名单。
+- **入口**：`/admin/invitees`（页面）、`/admin/invitees/list`、`POST /admin/invitees/add|remove`。独立 Access 应用（只放 Alan）+ Worker 再验 JWT（aud = `ADMIN_ACCESS_AUD`）且邮箱 == secret `ADMIN_EMAIL`；Origin + JSON + 绑定 JWT 的 CSRF token；删管理员/删光/重复/非法邮箱均拒；API 失败 502 不泄露邮箱或 token。配置不全或 preview 环境 → 503。
+- **部署前需要 Alan 确认**（见 `docs/INVITEE-ADMIN.md`）：新建 Access 应用「TV study invitee admin」(`tv.alanzhu.dev/admin`，Alan-only 策略，开 Cookie Path attribute)；新建 token（Account › Access: Apps and Policies › Edit，仅本账户）存 1Password + Worker secret `CF_ACCESS_API_TOKEN`；secret `ADMIN_EMAIL`；把新 AUD 填进 `ADMIN_ACCESS_AUD`；然后部署。
+- 阶段：本地提交 ✓ / 已推送 ✓ / 已合并 ✗ / 已部署 ✗ / 已线上验证 ✗。
 
 ## Gạo nếp gạo tẻ / Southern Vietnamese (2026-11-29) — live: 30 eps, 16,946 lines, 460 phrases with original-audio clips
 
