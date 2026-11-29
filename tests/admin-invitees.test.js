@@ -173,12 +173,14 @@ async function adminPost(path, body, { jwt = tokens.admin, csrf, origin = ORIGIN
   if (jwt !== null) headers['Cf-Access-Jwt-Assertion'] = jwt;
   if (origin !== null) headers['Origin'] = origin;
   if (contentType !== null) headers['Content-Type'] = contentType;
-  if (csrf !== null) headers['X-CSRF-Token'] = csrf ?? await csrfTokenFor(jwt || '');
-  return new Request(`${ORIGIN}${path}`, {
+  if (csrf !== null) headers['X-CSRF-Token'] = csrf ?? await csrfTokenFor(jwt);
+  const req = new Request(`${ORIGIN}${path}`, {
     method: 'POST',
     headers,
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
+  if (contentType === null) req.headers.delete('Content-Type');
+  return req;
 }
 
 test('admin auth: rejects missing JWT, private AUD, non-admin email, missing email, bad signature, wrong issuer, and expired JWT with 403 and no CF calls', async () => {
@@ -188,15 +190,29 @@ test('admin auth: rejects missing JWT, private AUD, non-admin email, missing ema
       ['no JWT (list)', new Request(`${ORIGIN}/admin/invitees/list`)],
       ['no JWT (page)', new Request(`${ORIGIN}/admin/invitees`)],
       ['no JWT (root /admin)', new Request(`${ORIGIN}/admin`)],
-      ['no JWT (POST add)', await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: null, csrf: 'x' })],
-      ['private AUD JWT', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } })],
-      ['non-admin invitee email', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.invitee } })],
+      ['no JWT (POST add)', await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: null })],
+      ['no JWT (POST remove)', await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: 'guest@example.com' }, { jwt: null })],
+      ['private AUD JWT (list)', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } })],
+      ['private AUD JWT (POST add)', await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: tokens.privateAud })],
+      ['private AUD JWT (POST remove)', await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: 'guest@example.com' }, { jwt: tokens.privateAud })],
+      ['non-admin invitee email (list)', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.invitee } })],
+      ['non-admin invitee email (POST add)', await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: tokens.invitee })],
+      ['non-admin invitee email (POST remove)', await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: 'guest@example.com' }, { jwt: tokens.invitee })],
       ['missing email claim', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.noEmail } })],
       ['bad signature', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.badSig } })],
       ['wrong issuer', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.wrongIss } })],
       ['expired JWT', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.expired } })],
     ];
     for (const [label, req] of cases) {
+      if (req.method === 'POST') {
+        assert.equal(req.headers.get('Origin'), ORIGIN, `${label}: test setup must include valid Origin`);
+        assert.equal(req.headers.get('Content-Type'), 'application/json', `${label}: test setup must include JSON Content-Type`);
+        assert.equal(
+          req.headers.get('X-CSRF-Token'),
+          await csrfTokenFor(req.headers.get('Cf-Access-Jwt-Assertion')),
+          `${label}: test setup must include matching CSRF token`,
+        );
+      }
       const res = await worker.fetch(req, env);
       assert.equal(res.status, 403, `${label}: expected 403`);
       assertAdminHeaders(res);
@@ -308,7 +324,7 @@ test('POST /admin/invitees/add: GET then PUT to policy URL, preserves rules & wr
     if (call.method === 'GET') return cfOk(initial);
     if (call.method === 'PUT') {
       const sent = JSON.parse(call.body);
-      return cfOk({ ...initial, ...sent, updated_at: '2025-03-01T00:00:00Z' });
+      return cfOk({ ...initial, ...sent, include: [...sent.include].reverse(), updated_at: '2025-03-01T00:00:00Z' });
     }
     throw new Error(`unexpected method ${call.method}`);
   }, async (cfCalls) => {
@@ -336,11 +352,12 @@ test('POST /admin/invitees/add: GET then PUT to policy URL, preserves rules & wr
     assertAdminHeaders(res);
     const text = await res.text();
     assertNoTokenLeak(text);
+    // Response must reflect the upstream PUT response order, not the locally sent order.
     assert.deepEqual(JSON.parse(text), {
       invitees: [
-        { email: 'admin@example.com', isAdmin: true },
-        { email: 'guest@example.com', isAdmin: false },
         { email: 'new.user+1@example.com', isAdmin: false },
+        { email: 'guest@example.com', isAdmin: false },
+        { email: 'admin@example.com', isAdmin: true },
       ],
       count: 3,
     });
@@ -508,7 +525,8 @@ test('POST /admin/invitees/remove: confirm mismatch -> 400, admin -> 409, not fo
   });
   await withMockFetch((call) => {
     if (call.method === 'GET') return cfOk(initial);
-    return cfOk({ ...initial, ...JSON.parse(call.body) });
+    const sent = JSON.parse(call.body);
+    return cfOk({ ...initial, ...sent, include: [...sent.include].reverse() });
   }, async (cfCalls) => {
     const res = await worker.fetch(
       await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: '  GUEST@Example.COM  ' }),
@@ -517,10 +535,11 @@ test('POST /admin/invitees/remove: confirm mismatch -> 400, admin -> 409, not fo
     assert.equal(res.status, 200);
     assertAdminHeaders(res);
     const data = await res.json();
+    // Response must reflect the upstream PUT response order, not the locally sent order.
     assert.deepEqual(data, {
       invitees: [
-        { email: 'admin@example.com', isAdmin: true },
         { email: 'second@example.com', isAdmin: false },
+        { email: 'admin@example.com', isAdmin: true },
       ],
       count: 2,
     });
@@ -552,12 +571,15 @@ test('CSRF protection: missing/cross-origin Origin, non-JSON Content-Type, missi
       const payload = path.endsWith('/add')
         ? { email: 'new@example.com' }
         : { email: 'guest@example.com', confirm: 'guest@example.com' };
+      const missingContentTypeReq = await adminPost(path, payload, { contentType: null });
+      assert.equal(missingContentTypeReq.headers.has('Content-Type'), false, `${path}: Content-Type header must be absent`);
+      assert.equal(missingContentTypeReq.headers.get('Content-Type'), null);
       const badRequests = [
         ['missing Origin', await adminPost(path, payload, { origin: null })],
         ['cross-site Origin', await adminPost(path, payload, { origin: 'https://evil.example' })],
         ['wrong scheme Origin', await adminPost(path, payload, { origin: 'http://tv.example' })],
         ['wrong port Origin', await adminPost(path, payload, { origin: 'https://tv.example:8443' })],
-        ['missing Content-Type', await adminPost(path, payload, { contentType: null })],
+        ['missing Content-Type', missingContentTypeReq],
         ['text/plain Content-Type', await adminPost(path, payload, { contentType: 'text/plain' })],
         ['form Content-Type', await adminPost(path, payload, { contentType: 'application/x-www-form-urlencoded' })],
         ['missing X-CSRF-Token', await adminPost(path, payload, { csrf: null })],
@@ -579,6 +601,7 @@ test('Cloudflare API failures (GET and PUT): non-2xx, success:false, malformed s
   const { env } = baseEnv();
   const leakPayload = `token=${API_TOKEN} private=secret@example.com`;
   const failureHandlers = [
+    ['HTTP 500 with valid success:true policy', () => Response.json({ success: true, errors: [], messages: [leakPayload], result: samplePolicy() }, { status: 500 })],
     ['HTTP 500', () => new Response(leakPayload, { status: 500 })],
     ['HTTP 401', () => Response.json({ success: false, errors: [{ message: leakPayload }] }, { status: 401 })],
     ['success:false with 200', () => Response.json({ success: false, errors: [{ message: leakPayload }], result: samplePolicy() })],
@@ -621,18 +644,29 @@ test('Cloudflare API failures (GET and PUT): non-2xx, success:false, malformed s
     });
   }
 
-  // Real AbortSignal timeout propagation on hanging fetch
+  // Controlled AbortSignal timeout propagation on hanging fetch
   const realTimeout = AbortSignal.timeout;
+  const controller = new AbortController();
   let requestedTimeoutMs = null;
+  let seenSignal = null;
+  let abortEventFired = false;
   AbortSignal.timeout = (ms) => {
     requestedTimeoutMs = ms;
-    return realTimeout.call(AbortSignal, 15);
+    return controller.signal;
   };
   try {
     await withMockFetch((call) => new Promise((_resolve, reject) => {
-      assert.ok(call.signal instanceof AbortSignal, 'requestPolicy must pass an AbortSignal');
-      call.signal.addEventListener('abort', () => reject(call.signal.reason || new DOMException(leakPayload, 'TimeoutError')));
-    }), async () => {
+      seenSignal = call.signal;
+      if (call.signal === controller.signal) {
+        call.signal.addEventListener('abort', () => {
+          abortEventFired = true;
+          reject(call.signal.reason);
+        }, { once: true });
+        queueMicrotask(() => controller.abort(new DOMException(`timeout ${leakPayload}`, 'TimeoutError')));
+      } else {
+        reject(new Error('unexpected or missing AbortSignal'));
+      }
+    }), async (cfCalls) => {
       const res = await worker.fetch(
         new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
         env,
@@ -640,7 +674,11 @@ test('Cloudflare API failures (GET and PUT): non-2xx, success:false, malformed s
       assert.equal(res.status, 502);
       assertAdminHeaders(res);
       assertNoSecretOrEmailLeak(await res.text());
+      assert.equal(cfCalls.length, 1);
       assert.ok(typeof requestedTimeoutMs === 'number' && requestedTimeoutMs > 0, 'must configure a positive timeout');
+      assert.strictEqual(seenSignal, controller.signal, 'requestPolicy must pass the signal from AbortSignal.timeout to fetch');
+      assert.equal(abortEventFired, true, 'abort event must fire on the signal passed to fetch');
+      assert.equal(controller.signal.aborted, true, 'AbortController signal must be aborted');
     });
   } finally {
     AbortSignal.timeout = realTimeout;
