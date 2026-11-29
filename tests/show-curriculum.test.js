@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { SHOWS } from '../site/lib/catalog.js';
 import { buildShowDays, watchDays, nextShowDay, SHORT_WEEKS, LONG_OUTLINES, SHORT_DAYS } from '../site/lib/show-curriculum.js';
 
-for (const n of [46, 48, 42, 40, 82, 100, 1, 8, 17, 22, 23, 11, 5, 12]) {
+for (const n of [46, 48, 42, 40, 30, 82, 100, 1, 8, 17, 22, 23, 11, 5, 12]) {
   test(`short track for ${n} episodes: 84 days, each episode watched exactly once, in order`, () => {
     const days = buildShowDays(n);
     assert.equal(days.length, SHORT_DAYS);
@@ -28,7 +28,7 @@ test('46 vs 48 episodes: deep days fill the gap; next day follows progress', () 
 });
 
 test('weekly themes and long outlines exist in zh and vi for multi-show languages', () => {
-  for (const lang of ['zh', 'en', 'ja', 'fr', 'es', 'yue']) {
+  for (const lang of ['vi', 'zh', 'en', 'ja', 'fr', 'es', 'yue']) {
     assert.equal(SHORT_WEEKS[lang].length, 12);
     for (const w of SHORT_WEEKS[lang]) for (const ui of ['zh', 'vi']) { assert.equal(w[ui].length, 2); assert.ok(w[ui][0] && w[ui][1]); }
     assert.equal(LONG_OUTLINES[lang][0].status, 'now');
@@ -56,6 +56,14 @@ test('weekly themes and long outlines exist in zh and vi for multi-show language
   assert.match(yue[0].span.zh, /1–40/); assert.match(yue[1].show, /41–100/); assert.ok(yue[1].showVi);
   assert.equal(new Set(SHORT_WEEKS.yue.map((w) => w.zh[0])).size, 12, 'distinct Cantonese week themes');
   assert.ok(SHORT_WEEKS.yue.some((w) => /粤拼/.test(w.zh.join(''))), 'jyutping is taught');
+  const vi = LONG_OUTLINES.vi;
+  assert.deepEqual(vi.map((s) => s.showId), ['ve-nha-di-con', 'gao-nep-gao-te'], 'Về nhà đi con core, Gạo nếp gạo tẻ Southern add-on');
+  assert.deepEqual(vi.map((s) => s.status), ['now', 'now']);
+  for (const s of vi) { assert.equal(SHOWS[s.showId].language, 'vi'); assert.equal(SHOWS[s.showId].titleNative, s.show); }
+  assert.match(vi[1].span.zh, /1–30/); assert.match(vi[1].span.zh, /南越/);
+  assert.equal(new Set(SHORT_WEEKS.vi.map((w) => w.zh[0])).size, 12, 'distinct Vietnamese week themes');
+  const viText = SHORT_WEEKS.vi.map((w) => w.zh.join('')).join('');
+  for (const word of ['声调', 'ổng', 'nghen', 'vầy', '量词']) assert.ok(viText.includes(word), 'Southern week themes teach ' + word);
   const zh = LONG_OUTLINES.zh;
   assert.deepEqual(zh.map((s) => s.show), ['欢乐颂 1', '都挺好', '我们与恶的距离']);
   assert.deepEqual(zh.map((s) => s.showId || null), ['huan-le-song', 'dou-ting-hao', null], '欢乐颂 is the zh long-track core');

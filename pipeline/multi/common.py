@@ -6,6 +6,8 @@ WORKDIR layout (outside Git, e.g. /workspace/tvshows-work/multi/dtt):
                     subs/<id>.zh-Hans.json3; the official zh track of these uploads is blank)
                     (yueAsr shows: subs/<id>.yue.asr.json3 from asr_yue.py, proofread by proofread_zh.py into
                     subs/<id>.yue.json3; subs/<id>.zh-HK.json3 is the official WRITTEN-Chinese track -> zh lines)
+                    (viAsr shows: subs/<id>.vi.asr.json3 from asr_zh.py (vi profile), proofread by proofread_zh.py into
+                    subs/<id>.vi.json3; subs/<id>.vi-orig.json3 = YouTube auto captions, proofreading context only)
   text-only:        srt/SxxEyy.<target>.srt, episodes.json (optional titles)
   gen/<CODE>.lines.json, gen/<CODE>.phrases.json, gen/<CODE>.meta.json, gen/clips/<CODE>/*.mp3
 """
@@ -66,6 +68,31 @@ SHOWS = {
         # Proofreading hint only: names read off the official zh-HK subtitles of batch 1.
         "names": ["熊家", "熊樹仁", "熊若水", "熊心如", "阿水", "阿如", "阿仁", "阿風", "安仔", "目仔", "砵仔", "根叔", "豹叔", "蓮姐"],
         "audience": "主要学习者是普通话母语者（读简体字），正在学香港粤语口语，目标是听懂、会说。中文讲解最重要：讲清这个粤语说法的意思和语气，并和普通话对比（词汇如 佢/唔/咁/嘢/睇/攞，句末语气词如 㗎/啦/喎/咩/囉，语法如 嘅/咗/緊/喺）。另一位学习者是越南语母语者（中文已有工作水平），越南语解释简短准确即可。",
+    },
+    "gao-nep-gao-te": {
+        # Gạo nếp gạo tẻ (Sticky Rice, Plain Rice), Southern Vietnamese family drama. YouTube channel "Búp Phê Phim"
+        # (VieON's promotion channel; titles say VieON exclusive), playlist PLZPkkmIqC4oicCyGb9hdYcCXeRa-QJN-g: items
+        # 1-30 = Phần 1 episodes 1-30 (playlist.tsv); items 31-32 ("Tập Đặc Biệt" specials) are excluded. Part 1 has
+        # 109 episodes; 31-109 are only on VieON (paid) and are NOT used. No human vi track exists (the YouTube one is
+        # auto-generated and noisy), so vi = our ASR (asr_zh.py vi profile, faster-whisper) + LLM proofread
+        # (proofread_zh.py vi profile, the auto captions subs/<id>.vi-orig.json3 as a second hypothesis); zh is
+        # machine-translated (translate_lines.py). No en, no reading line (Vietnamese is already tone-marked).
+        "source": "youtube-official",
+        "viAsr": True,
+        "target": "vi",
+        "langs": ["vi", "zh"],
+        "translate": ["zh"],
+        "explainLangs": ["zh"],
+        "level": "CEFR",                      # A1..C2 as a heuristic band (the vn app's 1/2/3 are "when to learn" flags)
+        "title": {"zh": "糯米饭与籼米饭", "vi": "Gạo nếp gạo tẻ", "en": "Sticky Rice, Plain Rice"},
+        "srtPrefix": "GaoNepGaoTe",
+        # Proofreading hint only (main characters).
+        "names": ["bà Mai", "Hân", "Hương", "Kiệt", "Công", "Minh", "Khoa"],
+        "audience": "学习者是普通话母语者（读简体字），在学越南语，基础是北越（河内）口音；这部剧是南越（Nam bộ）口音和用词。"
+                    "用自然的中文讲解：意思、语气、什么场合用；该讲声调时讲声调（六个声调、问声/跌声在南部常混读），"
+                    "该讲量词时讲量词（cái/con/chiếc 等）；南部说法要注明，并给出对应的北部说法"
+                    "（如 vầy/vậy、hổng/không、dzậy/vậy、ổng/ông ấy、bả/bà ấy、nghen/nhé、má/mẹ、ba/bố、thiệt/thật、"
+                    "vô/vào、nè/này）；不要把南部说法当成错误。",
     },
     "friends": {
         "source": "text-only",

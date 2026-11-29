@@ -3,7 +3,7 @@
 Usage: python pipeline/multi/build_show_data.py SHOW_ID WORKDIR
 Output: index.json (episodes + all phrase cards), eps/<CODE>.json (lines), srt/*.srt, audio/<CODE>/*.mp3.
 youtube-official: target + each non-reading line language per episode (zh+vi and zh+en; kai-xin-su-di yue+zh and
-yue+vi), timing = the official YouTube upload. Reading fields (py pinyin, jp jyutping, reading kana) never get an SRT.
+yue+vi; gao-nep-gao-te vi+zh), timing = the official YouTube upload. Reading fields (py pinyin, jp jyutping, reading kana) never get an SRT.
 text-only: SRT for the target and each configured translation (timing approximate). Rebuilds the show folder from scratch each run.
 """
 import json, os, shutil, sys

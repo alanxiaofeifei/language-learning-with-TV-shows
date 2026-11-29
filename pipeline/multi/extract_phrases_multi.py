@@ -9,6 +9,10 @@ yue (kai-xin-su-di): spoken Cantonese phrases (HK traditional) explained for a M
 Mandarin), CEFR-style A1..C2 bands as a heuristic (Cantonese has no HSK); substring match on traditional text
 (textmatch.norm "yue"); jp = jyutping by rule (ToJyutping), read in the context of the source line when the phrase
 occurs there verbatim. Prompt lines carry the official written zh as meaning context.
+vi (gao-nep-gao-te): Southern Vietnamese phrases explained in Chinese for a Mandarin native whose base is Northern
+Vietnamese (tones, classifiers, Southern vs Northern words), CEFR-style A1..C2 bands as a heuristic; whole-syllable
+match that is case/space/punctuation tolerant but diacritic-exact (textmatch.norm "vi"); no reading field.
+Prompt lines carry the machine zh translation as meaning context.
 """
 import argparse, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,7 +25,13 @@ LEVELS = {"JLPT": ["N5", "N4", "N3", "N2", "N1"], "HSK": ["HSK1", "HSK2", "HSK3"
 def system(c, n):
     reading = ""
     example = "中文或英文"
-    if c["target"] == "yue":
+    if c["target"] == "vi":
+        example = "越南语"
+        what = ("从越南语字幕里挑出最值得学的口语说法、固定搭配或句式（1–8 个音节，从原句里原样截取，保留原拼写和声调符号）。"
+                "优先日常高频、离开剧情也能直接用的；也要挑南部特有的说法（如 vầy、hổng、nghen、ổng、bả、má、thiệt、vô、nè、dzậy），"
+                "并在讲解里给出对应的北部说法。避开人名、粗口和剧情专有词。行尾〔中文〕是机器翻译，只帮助理解，不要从里面截取。"
+                "level 用 CEFR 风格 A1/A2/B1/B2/C1/C2（按普通话母语者学越南语的难度估计）。")
+    elif c["target"] == "yue":
         example = "粤语"
         what = ("从粤语口语字幕里挑出最值得学的粤语说法：口语词、句末语气词搭配、固定说法或句式（1–10 个字，从原句里原样截取，保留香港繁体字）。"
                 "优先和普通话不同、日常常用的：佢/佢哋、唔、咁、嘢、睇、攞、俾、搵、喺、冇、啲、嘅、咗、緊、㗎、啦、喎、咩、囉、啫 等；"
@@ -49,6 +59,11 @@ def system(c, n):
         "usage_vi": f"越南语：什么场合用 + 一个自编新例句（附{example}原文）",
         "usage_zh": "中文：什么场合用 + 一个自编新例句",
     }
+    if c["target"] == "vi":
+        fields.update({
+            "explain_zh": "中文讲解：意思和语气；涉及声调、量词、称呼或南部说法时点出来（南部说法写出对应的北部说法），1–2 句",
+            "usage_zh": "中文：什么场合用 + 一个自编新越南语例句（附中文意思）",
+        })
     if c["target"] == "yue":
         fields.update({
             "explain_zh": "中文讲解：意思和语气，并和普通话对比（对应的普通话怎么说，用词/语气词/语法哪里不同），1–2 句",
@@ -63,6 +78,7 @@ def system(c, n):
 def prompt_line(L, src):
     row = f"{L['i']}: {L[src]}"
     if src == "yue" and L.get("zh"): row += f"  〔官方中文：{L['zh']}〕"
+    if src == "vi" and L.get("zh"): row += f"  〔中文：{L['zh']}〕"
     return row
 
 def phrase_jyutping(phrase, line, get_list=None):
@@ -108,9 +124,9 @@ def main():
             key = norm(phrase, zh, src)
             if not key or key in seen: continue
             cand = [i] + [j for d in range(1, 4) for j in (i - d, i + d)]
-            hit = next((j for j in cand if j in by_i and matches(key, norm(by_i[j].get(src), zh, src), substring)), None)
+            hit = next((j for j in cand if j in by_i and matches(key, norm(by_i[j].get(src), zh, src), substring, src)), None)
             if hit is None:
-                hit = next((L["i"] for L in usable if matches(key, norm(L[src], zh, src), substring)), None)
+                hit = next((L["i"] for L in usable if matches(key, norm(L[src], zh, src), substring, src)), None)
             if hit is None: print("drop (not in source)", ep["code"], phrase, file=sys.stderr); continue
             seen.add(key); L = by_i[hit]
             lv = str(p.get("level", "")).upper().replace(" ", "")

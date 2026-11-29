@@ -49,6 +49,22 @@ export function nextShowDay(days, doneDays) {
 
 // Weekly focus per target language, written for both UI languages.
 export const SHORT_WEEKS = {
+  // Vietnamese multi show = Gạo nếp gạo tẻ (Southern / Nam bộ), for a Mandarin native with a Northern (Hà Nội) base from
+  // Về nhà đi con. Về nhà đi con itself keeps its own curricula (curriculum.js, long-curriculum.js).
+  vi: [
+    { zh: ["上手与听感", "先开越南语 + 中文，习惯南部口音的语速；越南语台词是语音识别 + AI 校对，偶有错字，以原声为准。"], vi: ["Làm quen và nghe", "Bật tiếng Việt + tiếng Trung, quen tốc độ nói giọng miền Nam; lời thoại tiếng Việt do máy nhận dạng rồi AI soát, đôi khi sai chữ, lấy tiếng gốc làm chuẩn."] },
+    { zh: ["南部声调", "南部问声和跌声（hỏi / ngã）读得几乎一样；对照台词听 mả / mã、cổ / cỗ，跟读原声。"], vi: ["Thanh điệu miền Nam", "Ở miền Nam thanh hỏi và thanh ngã đọc gần như nhau; nghe đối chiếu mả / mã, cổ / cỗ và nói đuổi theo tiếng gốc."] },
+    { zh: ["南部辅音与韵母", "v、d、gi 开头常读成 [j]（vầy 听起来像 dzầy / dầy）；韵尾 -n / -ng、-t / -c 常合并（bạn 听起来像 bạng）。"], vi: ["Phụ âm và vần miền Nam", "phụ âm đầu v, d, gi thường đọc thành [j] (vầy nghe như dzầy / dầy); vần cuối -n / -ng, -t / -c thường nhập làm một (bạn nghe như bạng)."] },
+    { zh: ["家庭称呼", "má、ba、ông bà、cô、dì、chú、anh hai、chị hai：南部排行从“hai”开始，和北部的 anh cả 不同。"], vi: ["Xưng hô trong gia đình", "má, ba, ông bà, cô, dì, chú, anh hai, chị hai: miền Nam gọi con cả là “hai”, khác với anh cả ở miền Bắc."] },
+    { zh: ["第三人称缩合", "ổng、bả、ảnh、chỉ、cổ = ông ấy、bà ấy、anh ấy、chị ấy、cô ấy：用声调变化代替“ấy”。"], vi: ["Đại từ ngôi ba rút gọn", "ổng, bả, ảnh, chỉ, cổ = ông ấy, bà ấy, anh ấy, chị ấy, cô ấy: đổi thanh điệu thay cho “ấy”."] },
+    { zh: ["南北用词对照", "vầy / vậy、hổng / không、thiệt / thật、vô / vào、nè / này、tui / tôi：列一张南北对照表。"], vi: ["Đối chiếu từ ngữ Nam – Bắc", "vầy / vậy, hổng / không, thiệt / thật, vô / vào, nè / này, tui / tôi: lập bảng đối chiếu Nam – Bắc."] },
+    { zh: ["句末语气词", "nghen、nha、hen、hả、hông、đó、à：同一句换个语气词，口气怎么变；对应北部的 nhé、à、không。"], vi: ["Trợ từ cuối câu", "nghen, nha, hen, hả, hông, đó, à: cùng một câu, đổi trợ từ thì giọng điệu đổi ra sao; tương ứng nhé, à, không ở miền Bắc."] },
+    { zh: ["量词与名词", "cái、con、chiếc、trái（北部说 quả）、bông（北部说 hoa）：把剧里的量词整理出来。第二遍关掉中文。"], vi: ["Loại từ và danh từ", "cái, con, chiếc, trái (quả ở miền Bắc), bông (hoa ở miền Bắc): ghi lại các loại từ trong phim. Lần xem thứ hai tắt tiếng Trung."] },
+    { zh: ["婆媳与家务", "做饭、买菜、家务分工、婆媳和姐妹之间的客气话、抱怨和顶嘴。"], vi: ["Mẹ chồng nàng dâu và việc nhà", "Nấu ăn, đi chợ, chia việc nhà; lời khách sáo, phàn nàn và cãi lại giữa mẹ chồng, nàng dâu và chị em."] },
+    { zh: ["吵架、劝和与道歉", "责备、辩解、赌气、道歉；注意晚辈对长辈要加 dạ / thưa，以及称呼一变口气就变。"], vi: ["Cãi nhau, hòa giải và xin lỗi", "Trách móc, thanh minh, giận dỗi, xin lỗi; để ý con cháu thưa gửi người lớn bằng dạ / thưa, và đổi xưng hô là đổi giọng điệu."] },
+    { zh: ["只看越南语", "关掉中文，只留越南语；卡壳再开中文。"], vi: ["Chỉ xem tiếng Việt", "Tắt tiếng Trung, chỉ giữ tiếng Việt; vướng mới bật tiếng Trung."] },
+    { zh: ["总复习与跟读", "复习卡清零；挑 3 段对话跟读原声，录下来和原声对比声调和南部口音。"], vi: ["Ôn tập và nói đuổi", "Ôn hết thẻ; chọn 3 đoạn hội thoại nói đuổi theo tiếng gốc, ghi âm lại và so thanh điệu, giọng miền Nam với bản gốc."] },
+  ],
   zh: [
     { zh: ["上手与听感", "适应原速普通话：先开中文 + 越南语字幕，标出听不清的词。"], vi: ["Làm quen và nghe", "Quen với tiếng Phổ thông tốc độ thật: bật phụ đề Trung + Việt, đánh dấu từ nghe không rõ."] },
     { zh: ["家庭称谓", "爸、妈、哥、嫂、老三；称呼里的亲疏和辈分。"], vi: ["Xưng hô trong gia đình", "Bố, mẹ, anh, chị dâu, con út; xưng hô thể hiện thân sơ và vai vế."] },
@@ -137,6 +153,13 @@ export const SHORT_WEEKS = {
 
 // Long-track outlines: short, human-readable stages. Available shows link to their short tracks.
 export const LONG_OUTLINES = {
+  // vi: Về nhà đi con (kind "vn") has its own 260-week long track; this outline is what the Gạo nếp gạo tẻ long page shows.
+  vi: [
+    { show: "Về nhà đi con", showId: "ve-nha-di-con", status: "now", span: { zh: "第 1–5 年 · 北越主线", vi: "Năm 1–5 · trục chính giọng Bắc" },
+      goal: { zh: "《Về nhà đi con》的五年长期版：河内口音、生存句、家庭和工厂职场沟通，一直到接近母语的听力。", vi: "Lộ trình dài 5 năm của Về nhà đi con: giọng Hà Nội, câu sinh tồn, giao tiếp gia đình và công sở nhà máy, tới mức nghe gần như người bản xứ." } },
+    { show: "Gạo nếp gạo tẻ", showId: "gao-nep-gao-te", status: "now", span: { zh: "第 2 年起 · 南越加选 · 第 1–30 集", vi: "Từ năm 2 · bổ sung giọng Nam · tập 1–30" },
+      goal: { zh: "南部家庭剧：听懂南部口音（问声跌声合并、v 读 dz）、ổng / bả 这类缩合称呼、nghen / hổng / vầy 等南部用词，和北部说法对照着学。", vi: "Phim gia đình miền Nam: nghe hiểu giọng Nam (hỏi ngã nhập một, v đọc dz), cách gọi rút gọn kiểu ổng / bả, từ miền Nam như nghen / hổng / vầy, học đối chiếu với cách nói miền Bắc." } },
+  ],
   zh: [
     { show: "欢乐颂 1", showId: "huan-le-song", status: "now", span: { zh: "第 1–2 年 · 核心课程", vi: "Năm 1–2 · chương trình chính" },
       goal: { zh: "都市职场与合租：职场用语、会议、谈判、投资与恋爱话题；HSK 5 词汇在语境里吃透，向 HSK 6 推进。", vi: "Công sở đô thị và ở ghép: từ ngữ công sở, họp, đàm phán, đầu tư và chuyện tình cảm; nắm chắc từ vựng HSK 5 trong ngữ cảnh, tiến tới HSK 6." } },

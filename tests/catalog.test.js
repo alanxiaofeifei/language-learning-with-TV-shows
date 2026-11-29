@@ -9,7 +9,7 @@ test('catalog: vi, zh, en, fr, ja, es, yue ready', () => {
   assert.deepEqual(LANGUAGES.map((l) => l.id), ['vi', 'zh', 'en', 'fr', 'ja', 'es', 'yue']);
   const ready = LANGUAGES.filter((l) => l.status === 'ready').map((l) => l.id);
   assert.deepEqual(ready, ['vi', 'zh', 'en', 'fr', 'ja', 'es', 'yue']);
-  assert.deepEqual(languageById('vi').shows, ['ve-nha-di-con']);
+  assert.deepEqual(languageById('vi').shows, ['ve-nha-di-con', 'gao-nep-gao-te']);
   assert.deepEqual(languageById('zh').shows, ['dou-ting-hao', 'huan-le-song']);
   assert.deepEqual(languageById('en').shows, ['friends', 'seinfeld', 'silicon-valley', 'desperate-housewives']);
   for (const lang of LANGUAGES.filter((l) => l.status === 'coming')) {
@@ -30,7 +30,7 @@ test('catalog: vi, zh, en, fr, ja, es, yue ready', () => {
   assert.doesNotMatch(titles('yue'), /愛·回家之開心速遞/);
   assert.deepEqual(languageById('en').planned, []);
   assert.doesNotMatch(titles('zh'), /欢乐颂/); assert.match(titles('zh'), /我们与恶的距离/);
-  assert.match(titles('vi'), /Gạo nếp gạo tẻ/);
+  assert.deepEqual(languageById('vi').planned, [], 'Gạo nếp gạo tẻ is a real show now');
   assert.equal(SHOWS[DEFAULT_SHOW].language, 'vi');
   assert.equal(SHOWS[DEFAULT_SHOW].dataBase, '/private/data');
   assert.deepEqual(SHOWS[DEFAULT_SHOW].tracks, ['short', 'long']);
@@ -251,4 +251,45 @@ test('kai-xin-su-di public episode list: 40 episodes with YouTube IDs and durati
     assert.match(e.youtubeId, /^[\w-]{11}$/); assert.ok(e.duration > 600);
   });
   assert.equal(new Set(d.episodes.map((e) => e.youtubeId)).size, 40);
+});
+
+test('gao-nep-gao-te: Vietnamese youtube-official show (VieON promo channel, 30 of 109 eps), Về nhà đi con untouched', () => {
+  const s = SHOWS['gao-nep-gao-te'];
+  assert.ok(isMultiShow('gao-nep-gao-te'));
+  assert.equal(s.language, 'vi'); assert.equal(s.source, 'youtube-official');
+  assert.equal(s.episodes, 30); assert.equal(s.totalEpisodes, 109);
+  assert.equal(s.titleNative, 'Gạo nếp gạo tẻ'); assert.equal(s.titleZh, '糯米饭与籼米饭'); assert.equal(s.titleEn, 'Sticky Rice, Plain Rice');
+  assert.equal(s.channel, 'Búp Phê Phim'); assert.match(s.channelVi, /VieON/);
+  assert.equal(s.playlist, 'PLZPkkmIqC4oicCyGb9hdYcCXeRa-QJN-g');
+  assert.equal(s.viAsr, true); assert.equal(s.zhAsr, undefined); assert.equal(s.yueAsr, undefined);
+  assert.equal(s.distributor, undefined); assert.equal(s.sourceNote, 'show.noteVieon');
+  assert.equal(s.year, undefined, 'first-run year not verified, so not shown');
+  assert.deepEqual(s.langs, ['vi', 'zh']); assert.equal(s.levels, 'CEFR');
+  assert.equal(s.dataBase, '/private/shows/gao-nep-gao-te'); assert.equal(s.publicBase, '/shows/gao-nep-gao-te');
+  assert.deepEqual(s.tracks, ['short', 'long']);
+  for (const [hash, page] of [['#/vi/gao-nep-gao-te', 'show'], ['#/vi/gao-nep-gao-te/long', 'track'], ['#/vi/gao-nep-gao-te/ep/30', 'ep'],
+    ['#/vi/gao-nep-gao-te/short/day/84', 'day'], ['#/vi/gao-nep-gao-te/review', 'review'], ['#/vi/gao-nep-gao-te/vlc', 'vlc']]) {
+    const r = matchRoute(hash); assert.equal(r.page, page, hash); assert.equal(r.show, 'gao-nep-gao-te');
+  }
+  assert.equal(matchRoute('#/zh/gao-nep-gao-te').page, 'notfound');
+  assert.deepEqual(showsForLanguage('vi').map((x) => x.id), ['ve-nha-di-con', 'gao-nep-gao-te']);
+  assert.match(languageById('vi').variant, /北越/); assert.match(languageById('vi').variant, /南越/);
+  // The original app keeps its kind, data base, default show and legacy aliases.
+  const vn = SHOWS['ve-nha-di-con'];
+  assert.equal(vn.kind, 'vn'); assert.equal(vn.dataBase, '/private/data'); assert.equal(vn.parts, 82); assert.equal(DEFAULT_SHOW, 've-nha-di-con');
+  assert.equal(isMultiShow('ve-nha-di-con'), false);
+  assert.deepEqual([matchRoute('#/day/3').show, matchRoute('#/vi/ve-nha-di-con/long/week/5').page], ['ve-nha-di-con', 'week']);
+});
+
+test('gao-nep-gao-te public episode list: 30 regular episodes with YouTube IDs and durations only', async () => {
+  const { readFileSync } = await import('node:fs');
+  const d = JSON.parse(readFileSync(new URL('../site/shows/gao-nep-gao-te/episodes.json', import.meta.url)));
+  assert.equal(d.show, 'gao-nep-gao-te'); assert.equal(d.source, 'youtube-official');
+  assert.equal(d.episodes.length, SHOWS['gao-nep-gao-te'].episodes);
+  d.episodes.forEach((e, k) => {
+    assert.deepEqual(Object.keys(e).sort(), ['code', 'duration', 'n', 'youtubeId']);
+    assert.equal(e.n, k + 1); assert.equal(e.code, `EP${String(k + 1).padStart(2, '0')}`);
+    assert.match(e.youtubeId, /^[\w-]{11}$/); assert.ok(e.duration > 600 && e.duration < 5400, 'regular episode, not a long special');
+  });
+  assert.equal(new Set(d.episodes.map((e) => e.youtubeId)).size, 30);
 });

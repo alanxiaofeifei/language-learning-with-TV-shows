@@ -14,6 +14,9 @@ yueAsr shows (kai-xin-su-di): yue lines = subs/<id>.yue.json3 (asr_yue.py + proo
 taken in order, each used once, several may join one yue line (joined with "，" unless the first ends in
 punctuation). A yue line with no overlapping official cue keeps zh "" (translate_lines.py fills it); an official
 cue overlapping no yue line becomes its own line with yue "" (speech the ASR missed). Writes {i,start,end,yue,jp,zh,vi}.
+viAsr shows (gao-nep-gao-te): vi lines = subs/<id>.vi.json3 (asr_zh.py vi profile + proofread_zh.py, must carry the
+"proofread" block; the YouTube auto captions subs/<id>.vi-orig.json3 are never ingested), one line per cue, timing kept.
+Writes {i,start,end,vi,zh} with zh "" (translate_lines.py fills it). No reading field: Vietnamese is tone-marked.
 """
 import argparse, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -130,6 +133,10 @@ def align_yue(yue, off, jp=jyutping):
                     "zh": join_zh(L["zh"]), "vi": ""})
     return out
 
+def lines_vi(vi):
+    """Proofread vi cues -> [{i,start,end,vi,zh:""}] in time order."""
+    return [{"i": k, "start": c["start"], "end": c["end"], "vi": c["text"], "zh": ""} for k, c in enumerate(x for x in vi if x["text"])]
+
 def t2s_converter():
     try:
         import opencc
@@ -171,6 +178,13 @@ def main():
             print(f"{ep['code']}: yue={st['yue']} zh-HK={st['zhHK']} -> {len(lines)} lines ({st['noZh']} without official zh, "
                   f"{st['zhOnly']} zh only)", file=sys.stderr)
             continue
+        if c.get("viAsr"):
+            if not is_proofread(sub("vi")):
+                unproofread += 1; print("vi not proofread yet (run asr_zh.py + proofread_zh.py)", ep["code"], ep["youtubeId"], file=sys.stderr); continue
+            lines = lines_vi(cues(sub("vi")))
+            save(out, lines); done += 1
+            print(f"{ep['code']}: vi={len(lines)} lines", file=sys.stderr)
+            continue
         if c.get("zhAsr") and not is_proofread(sub("zh-Hans")):
             unproofread += 1; print("zh not proofread yet (run asr_sensevoice.py + proofread_zh.py)", ep["code"], ep["youtubeId"], file=sys.stderr); continue
         zh, vi, en = cues(sub("zh-Hans")), cues(sub("vi")), cues(sub("en"))
@@ -181,7 +195,7 @@ def main():
         done += 1
         print(f"{ep['code']}: zh={len(zh)} vi={len(vi)} en={len(en)} -> {len(lines)} lines", file=sys.stderr)
     out = {"written": done, "skipped": skipped, "missing": missing}
-    if c.get("zhAsr") or yue: out["unproofread"] = unproofread
+    if c.get("zhAsr") or c.get("viAsr") or yue: out["unproofread"] = unproofread
     print(json.dumps(out))
 
 if __name__ == "__main__": main()

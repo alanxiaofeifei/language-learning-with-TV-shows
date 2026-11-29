@@ -263,7 +263,7 @@ function viewLang(langId) {
     h("section", { class: "hero reveal" },
       h("p", { class: "eyebrow" }, langVariant(lang)),
       titleEl(langName(lang)),
-      h("p", { class: "lede" }, vn ? "目前开放的教材是《Về nhà đi con》（回家吧，孩子）。同一部剧有两条轨道：12 周短期版，和按五年生活排的长期版。"
+      h("p", { class: "lede" }, vn ? "目前开放两部剧：《Về nhà đi con》（回家吧，孩子，北越河内口音）是主线，同一部剧有 12 周短期版和按五年生活排的长期版；《Gạo nếp gạo tẻ》（糯米饭与籼米饭，南越口音，第 1–30 集）是长期路线里的南越加选模块。"
         : shows.length > 1 ? t("lang.ledeShows") : t("lang.ledeShow", { title: shows[0]?.titleNative || "" }))),
     h("div", { class: "track-grid" }, shows.map((show) => {
       const subtitle = show.kind === "multi"

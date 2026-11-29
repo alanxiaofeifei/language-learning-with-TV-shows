@@ -137,3 +137,32 @@ test('Cantonese show: notes, labels and reader toggles (jp jyutping behaves like
   assert.equal(explainOf(show, card, linh).explain, 'câu hỏi');
   assert.equal(explainOf(show, card, { ...linh, hideLangs: ['vi'] }).explain, '正反问');
 });
+
+test('Vietnamese multi show: source/episode notes, vi stays the target line under hideLangs ["vi"]', async () => {
+  const { ytNoteKey } = await import('../site/multi.js');
+  for (const ui of UI_LANGS) {
+    for (const k of ['show.noteVieon', 'ep.noteYoutubeVi', 'show.longBlurbVi', 'langname.vi']) assert.ok(DICT[ui][k], ui + ' ' + k);
+    assert.match(DICT[ui]['show.noteVieon'], /VieON/); assert.match(DICT[ui]['show.noteVieon'], /Búp Phê Phim/);
+    assert.match(DICT[ui]['show.noteVieon'], /109/); assert.match(DICT[ui]['show.noteVieon'], /1–30/); assert.match(DICT[ui]['show.noteVieon'], /31–109/);
+    assert.match(DICT[ui]['home.lede'], /Gạo nếp gạo tẻ/);
+  }
+  assert.match(DICT.zh['ep.noteYoutubeVi'], /语音识别/); assert.match(DICT.zh['ep.noteYoutubeVi'], /AI 校对/);
+  assert.match(DICT.zh['ep.noteYoutubeVi'], /中文是机器翻译/); assert.match(DICT.zh['show.noteVieon'], /付费/);
+  assert.match(DICT.vi['ep.noteYoutubeVi'], /bản dịch máy/);
+  assert.equal(ytNoteKey(SHOWS['gao-nep-gao-te']), 'ep.noteYoutubeVi');
+  assert.equal(ytNoteKey(SHOWS['kai-xin-su-di']), 'ep.noteYoutubeYue');
+  assert.equal(ytNoteKey(SHOWS['huan-le-song']), 'ep.noteYoutubeAsr');
+  assert.equal(ytNoteKey(SHOWS['dou-ting-hao']), 'ep.noteYoutube');
+  const show = SHOWS['gao-nep-gao-te'];
+  const alan = effectivePrefs();
+  const linh = effectivePrefs({ hideLangs: [], explainLang: 'vi' });
+  assert.deepEqual(readerLanguages(show, alan), ['vi', 'zh'], 'hideLangs vi hides translations only, never the target');
+  assert.deepEqual(readerLanguages(show, linh), ['vi', 'zh']);
+  assert.deepEqual(defaultToggles(show, alan), { vi: true, zh: true });
+  assert.deepEqual(readerLanguages(show, { ...alan, hideLangs: ['vi', 'zh'] }), ['vi']);
+  const card = { meaning_zh: '吃什么', explain_zh: '南部说法', usage_zh: '例句' };
+  assert.deepEqual(explainOf(show, card, alan), { meaning: '吃什么', explain: '南部说法', usage: '例句' });
+  assert.deepEqual(explainOf(show, card, linh), { meaning: '吃什么', explain: '南部说法', usage: '例句' }, 'zh-only cards still explain for a vi UI');
+  // Linh's visible languages are zh/en, so the Vietnamese card stays hidden for her (display only).
+  assert.ok(!homeLanguages(LANGUAGES, effectivePrefs({ visibleLangs: ['zh', 'en'] })).some((l) => l.id === 'vi'));
+});
