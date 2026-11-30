@@ -14,7 +14,7 @@
   "vars": {
     "ACCESS_TEAM_DOMAIN": "https://alaninsights.cloudflareaccess.com",
     "ACCESS_AUD": "7ced6fd4afa7c36a8ca62b7818a54e23cd90f046e2e90d2068c17cf526e948b6",
-    "ADMIN_ACCESS_AUD": "",
+    "ADMIN_ACCESS_AUD": "7590e7fa26c2c490c66f23a8f97ef27fa67b782627525a23bc0aa701a0f94f6f",
     "CF_ACCOUNT_ID": "ea884be522b147922e986feade4a2cfb",
     "TV_POLICY_ID": "b5835044-0de9-44d8-8db1-fa27807e7af9"
   },
