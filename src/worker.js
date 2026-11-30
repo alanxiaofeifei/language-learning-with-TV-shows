@@ -102,6 +102,7 @@ function adminJson(value, status = 200, headers = {}) {
 }
 
 const adminMethods = new Map([
+  ["/admin", "GET, HEAD"], ["/admin/", "GET, HEAD"],
   ["/admin/invitees", "GET, HEAD"], ["/admin/invitees/list", "GET, HEAD"],
   ["/admin/invitees/add", "POST"], ["/admin/invitees/remove", "POST"],
 ]);
@@ -133,6 +134,12 @@ async function handleAdmin(request, env, url) {
     return adminJson({ error: "method_not_allowed" }, 405, { Allow: allowed ?? "GET, HEAD, POST" });
   }
   if (!allowed) return adminJson({ error: "not_found" }, 404);
+  if (url.pathname === "/admin" || url.pathname === "/admin/") {
+    return new Response(null, { status: 302, headers: { ...adminHeaders, Location: "/admin/invitees" } });
+  }
+  if (url.pathname === "/admin/invitees/list" && method === "HEAD") {
+    return new Response(null, { headers: { ...adminHeaders, "Content-Type": "application/json" } });
+  }
   if (url.pathname === "/admin/invitees") {
     const nonce = crypto.randomUUID().replaceAll("-", "");
     const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`;

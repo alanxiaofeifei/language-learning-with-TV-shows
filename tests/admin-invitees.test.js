@@ -84,6 +84,8 @@ function baseEnv(overrides = {}) {
 function samplePolicy(overrides = {}) {
   return {
     id: POLICY_ID,
+    uid: POLICY_ID,
+    future_field: 'x',
     created_at: '2025-01-01T00:00:00Z',
     updated_at: '2025-02-01T00:00:00Z',
     app_count: 2,
@@ -135,6 +137,8 @@ async function withMockFetch(cfHandler, fn) {
         headers: new Headers(init.headers),
         body: init.body,
         signal: init.signal,
+        redirect: init.redirect,
+        cache: init.cache,
       };
       cfCalls.push(call);
       if (!cfHandler) throw new Error(`Unexpected Cloudflare API call: ${call.method} ${call.url}`);
@@ -190,6 +194,7 @@ test('admin auth: rejects missing JWT, private AUD, non-admin email, missing ema
       ['no JWT (list)', new Request(`${ORIGIN}/admin/invitees/list`)],
       ['no JWT (page)', new Request(`${ORIGIN}/admin/invitees`)],
       ['no JWT (root /admin)', new Request(`${ORIGIN}/admin`)],
+      ['no JWT (root /admin/)', new Request(`${ORIGIN}/admin/`)],
       ['no JWT (POST add)', await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: null })],
       ['no JWT (POST remove)', await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: 'guest@example.com' }, { jwt: null })],
       ['private AUD JWT (list)', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } })],
@@ -259,6 +264,14 @@ test('admin config: missing/blank required vars or ADMIN_ACCESS_AUD === ACCESS_A
       }
     }
 
+    const preview = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: PRIVATE_AUD, ASSETS: baseEnv().env.ASSETS };
+    for (const path of ['/admin', '/admin/', '/admin/invitees']) {
+      const res = await worker.fetch(new Request(ORIGIN + path), preview);
+      assert.equal(res.status, 503);
+      assertAdminHeaders(res);
+      assertNoSecretOrEmailLeak(await res.text());
+    }
+
     for (const sameAud of [PRIVATE_AUD, `  ${PRIVATE_AUD}  `]) {
       const { env } = baseEnv({ ADMIN_ACCESS_AUD: sameAud, ACCESS_AUD: ` ${PRIVATE_AUD} ` });
       for (const req of [
@@ -314,6 +327,8 @@ test('GET /admin/invitees/list returns only include email rules with isAdmin fla
     assert.equal(headRes.status, 200);
     assertAdminHeaders(headRes);
     assert.equal(await headRes.text(), '');
+    assert.deepEqual([...headRes.headers], [...res.headers]);
+    assert.equal(cfCalls.length, 1, 'HEAD must not fetch the policy');
   });
 });
 
@@ -371,6 +386,10 @@ test('POST /admin/invitees/add: GET then PUT to policy URL, preserves rules & wr
     assert.equal(cfCalls[1].url, POLICY_URL);
     assert.equal(cfCalls[1].headers.get('Authorization'), `Bearer ${API_TOKEN}`);
     assert.equal(cfCalls[1].headers.get('Content-Type'), 'application/json');
+    for (const call of cfCalls) {
+      assert.equal(call.redirect, 'manual', call.method);
+      assert.equal(call.cache, 'no-store', call.method);
+    }
 
     const putBody = JSON.parse(cfCalls[1].body);
     assert.deepEqual(putBody.include, [
@@ -389,7 +408,8 @@ test('POST /admin/invitees/add: GET then PUT to policy URL, preserves rules & wr
     assert.equal(putBody.purpose_justification_required, false);
     assert.deepEqual(putBody.approval_groups, []);
 
-    for (const readonlyField of ['id', 'created_at', 'updated_at', 'app_count', 'precedence', 'reusable']) {
+    assert.equal(putBody.future_field, 'x');
+    for (const readonlyField of ['id', 'uid', 'created_at', 'updated_at', 'app_count', 'precedence', 'reusable']) {
       assert.equal(Object.hasOwn(putBody, readonlyField), false, `PUT must omit read-only field ${readonlyField}`);
     }
     for (const nullField of ['purpose_justification_prompt', 'mfa_config', 'connection_rules']) {
@@ -410,6 +430,7 @@ test('POST /admin/invitees/add: invalid email -> 400 (no API), duplicate -> 409 
       { email: 123 },
       { email: null },
       { email: 'not-an-email' },
+      { email: 'user!tag@example.com' },
       { email: 'user@nodot' },
       { email: '@example.com' },
       { email: 'a..b@example.com' },
@@ -471,7 +492,9 @@ test('POST /admin/invitees/remove: confirm mismatch -> 400, admin -> 409, not fo
     for (const [body, expected] of [
       [{ email: 'guest@example.com', confirm: 'other@example.com' }, 400],
       [{ email: 'guest@example.com' }, 400],
-      [{ email: 'bad-email', confirm: 'bad-email' }, 400],
+      [{ email: '   ', confirm: '   ' }, 400],
+      [{ email: 123, confirm: 123 }, 400],
+      [{ email: 'a'.repeat(255), confirm: 'a'.repeat(255) }, 400],
       [{ email: 'admin@example.com', confirm: 'admin@example.com' }, 409],
       [{ email: 'ADMIN@EXAMPLE.COM', confirm: '  admin@example.com ' }, 409],
     ]) {
@@ -485,13 +508,13 @@ test('POST /admin/invitees/remove: confirm mismatch -> 400, admin -> 409, not fo
 
   // Not found in include (even if present in exclude) -> 404 and no PUT.
   await withMockFetch(() => cfOk(samplePolicy()), async (cfCalls) => {
-    for (const target of ['missing@example.com', 'blocked@example.com']) {
+    for (const target of ['missing@example.com', 'blocked@example.com', 'bad-email']) {
       const res = await worker.fetch(await adminPost('/admin/invitees/remove', { email: target, confirm: target }), env);
       assert.equal(res.status, 404);
       assertAdminHeaders(res);
       assertNoTokenLeak(await res.text());
     }
-    assert.equal(cfCalls.length, 2);
+    assert.equal(cfCalls.length, 3);
     assert.ok(cfCalls.every((c) => c.method === 'GET'), 'not-found remove must never PUT');
   });
 
@@ -563,6 +586,20 @@ test('POST /admin/invitees/remove: confirm mismatch -> 400, admin -> 409, not fo
   });
 });
 
+test('remove accepts an existing address outside the add-email syntax', async () => {
+  const { env } = baseEnv();
+  const original = samplePolicy();
+  const include = [...original.include, { email: { email: 'User!Tag@example.com' } }];
+  await withMockFetch((call) => cfOk(call.method === 'GET' ? { ...original, include } : JSON.parse(call.body)), async (calls) => {
+    const res = await worker.fetch(await adminPost('/admin/invitees/remove', {
+      email: '  user!tag@example.com ', confirm: 'USER!TAG@example.com',
+    }), env);
+    assert.equal(res.status, 200);
+    assert.deepEqual(calls.map((call) => call.method), ['GET', 'PUT']);
+    assert.deepEqual(JSON.parse(calls[1].body).include, original.include);
+  });
+});
+
 test('CSRF protection: missing/cross-origin Origin, non-JSON Content-Type, missing/wrong/other-JWT X-CSRF-Token -> 403 without calling API', async () => {
   const { env } = baseEnv();
   const otherJwtCsrf = await csrfTokenFor(tokens.adminOtherSession);
@@ -601,6 +638,11 @@ test('Cloudflare API failures (GET and PUT): non-2xx, success:false, malformed s
   const { env } = baseEnv();
   const leakPayload = `token=${API_TOKEN} private=secret@example.com`;
   const failureHandlers = [
+    ['HTTP 302 with Location', () => new Response(leakPayload, {
+      status: 302, headers: { Location: 'https://example.com/secret@example.com' },
+    })],
+    ['opaque redirect', () => ({ type: 'opaqueredirect', status: 0, ok: false })],
+    ['status zero', () => Response.error()],
     ['HTTP 500 with valid success:true policy', () => Response.json({ success: true, errors: [], messages: [leakPayload], result: samplePolicy() }, { status: 500 })],
     ['HTTP 500', () => new Response(leakPayload, { status: 500 })],
     ['HTTP 401', () => Response.json({ success: false, errors: [{ message: leakPayload }] }, { status: 401 })],
@@ -624,6 +666,8 @@ test('Cloudflare API failures (GET and PUT): non-2xx, success:false, malformed s
         env,
       );
       assert.equal(res.status, 502, `GET ${label}: expected 502`);
+      assert.equal(res.headers.has('Location'), false);
+      assertNoSecretOrEmailLeak(JSON.stringify([...res.headers]));
       assertAdminHeaders(res);
       assertNoSecretOrEmailLeak(await res.text());
     });
@@ -637,6 +681,8 @@ test('Cloudflare API failures (GET and PUT): non-2xx, success:false, malformed s
     }, async (cfCalls) => {
       const res = await worker.fetch(await adminPost('/admin/invitees/add', { email: 'new@example.com' }), env);
       assert.equal(res.status, 502, `PUT ${label}: expected 502`);
+      assert.equal(res.headers.has('Location'), false);
+      assertNoSecretOrEmailLeak(JSON.stringify([...res.headers]));
       assertAdminHeaders(res);
       assertNoSecretOrEmailLeak(await res.text());
       assert.equal(cfCalls.length, 2);
@@ -709,6 +755,7 @@ test('admin HTML page CSP/headers, unknown admin paths (404), and unsupported HT
     assert.ok(html1.includes(`<style nonce="${nonceMatch1[1]}">`));
     assert.ok(html1.includes(`<script nonce="${nonceMatch1[1]}">`));
     assertNoSecretOrEmailLeak(html1);
+    assert.doesNotMatch(html1, /innerHTML/i);
 
     const r2 = await worker.fetch(
       new Request(`${ORIGIN}/admin/invitees`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
@@ -743,8 +790,19 @@ test('admin HTML page CSP/headers, unknown admin paths (404), and unsupported HT
       assertAdminHeaders(res);
     }
 
+    for (const path of ['/admin', '/admin/']) {
+      for (const method of ['GET', 'HEAD']) {
+        const res = await worker.fetch(new Request(ORIGIN + path, {
+          method, headers: { 'Cf-Access-Jwt-Assertion': tokens.admin },
+        }), env);
+        assert.equal(res.status, 302);
+        assert.equal(res.headers.get('Location'), '/admin/invitees');
+        assertAdminHeaders(res);
+      }
+    }
+
     // Unknown /admin paths -> 404
-    for (const path of ['/admin', '/admin/nonexistent']) {
+    for (const path of ['/admin/unknown', '/admin/nonexistent']) {
       const res = await worker.fetch(
         new Request(`${ORIGIN}${path}`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
         env,

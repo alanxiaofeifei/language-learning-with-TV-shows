@@ -37,7 +37,8 @@ export function prepareAdd(value) {
 }
 
 export function prepareRemove(value, confirm, adminEmail) {
-  const email = validatedEmail(value);
+  const email = normalizeEmail(value);
+  if (!email || email.length > 254) throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");
   if (normalizeEmail(confirm) !== email) throw new InviteeError(400, "confirmation_mismatch", "确认邮箱与删除目标不一致。");
   if (email === normalizeEmail(adminEmail)) throw new InviteeError(409, "admin_protected", "管理员邮箱不可删除。");
   return (include) => {
@@ -62,19 +63,12 @@ export function listInvitees(include, adminEmail) {
   return { invitees, count: invitees.length };
 }
 
-// PUT replaces the policy. Copy non-null writable fields, preserving false, zero, and empty values.
-const WRITABLE = [
-  "name", "decision", "exclude", "require", "session_duration", "approval_groups",
-  "approval_required", "isolation_required", "purpose_justification_required",
-  "purpose_justification_prompt", "mfa_config", "connection_rules",
-];
+// PUT replaces the policy, including fields introduced after this Worker was deployed.
+const READ_ONLY = new Set(["id", "uid", "created_at", "updated_at", "app_count", "reusable", "precedence"]);
 
 export function buildPolicyUpdate(policy, include) {
-  const update = { include };
-  for (const field of WRITABLE) {
-    if (Object.hasOwn(policy, field) && policy[field] != null) update[field] = policy[field];
-  }
-  return update;
+  const fields = Object.entries(policy).filter(([key, value]) => !READ_ONLY.has(key) && value != null);
+  return { ...Object.fromEntries(fields), include };
 }
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -87,7 +81,7 @@ export async function requestPolicy(env, update) {
   const url = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(env.CF_ACCOUNT_ID)
     + "/access/policies/" + encodeURIComponent(env.TV_POLICY_ID);
   const headers = { Authorization: "Bearer " + env.CF_ACCESS_API_TOKEN };
-  const options = { headers, method: "GET", redirect: "error", cache: "no-store" };
+  const options = { headers, method: "GET", redirect: "manual", cache: "no-store" };
   if (update) {
     options.method = "PUT";
     headers["Content-Type"] = "application/json";
@@ -95,7 +89,7 @@ export async function requestPolicy(env, update) {
   }
   try {
     const res = await fetch(url, { ...options, signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) throw new Error();
+    if (res.type === "opaqueredirect" || res.status === 0 || (res.status >= 300 && res.status < 400) || !res.ok) throw new Error();
     const { success, result } = await res.json();
     if (success !== true || typeof result?.name !== "string" || !result.name || result.decision !== "allow"
         || ![result.include, result.require, result.exclude].every((rules) => Array.isArray(rules) && rules.every(validRule))) {
