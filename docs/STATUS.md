@@ -2,14 +2,15 @@
 
 Updated 2026-11-30 (Asia/Saigon, UTC+7).
 
-## 受邀人管理入口 /admin/invitees (2026-11-30) — 已合并，Access 应用已建，Worker 未部署（等 token）
+## 受邀人管理入口 /admin/invitees (2026-11-30) — 已部署（2026-11-30 17:36 UTC+7）
 
 - **代码**：PR #12 squash-merged → `f30b0e6`（2026-11-30 UTC+7）。测试 79/79，check-no-private ok，workerd 本地冒烟通过；Claude Code (claude-opus-5-5, high) 复核 approve。PR #13 → `67fd006` 填入 `ADMIN_ACCESS_AUD`。
 - **名单唯一来源**：Access 可复用策略「TV study: Alan + Linh via Google」（`TV_POLICY_ID`）的 include email 规则；Worker 不存名单，`USER_PREFS` 只管显示。该策略还挂在孤立的「TV study private (preview)」应用上（删除须 Alan 明确批准）。
 - **Access（2026-11-30 已建）**：应用「TV study invitee admin」`tv.alanzhu.dev/admin`（Google 登录、auto-redirect、Cookie path attribute、会话 1h），只关联新可复用策略「TV study invitee admin: Alan only via Google」（include 仅 Alan，require Google 登录方式）。共享 TV study 策略未改（include 数 2、updated_at 未变）。
-- **线上检查（2026-11-30，现有 Worker 版本）**：`/` 200；`/private/data/index.json` 302 → Access；`/admin/invitees`、`/admin/invitees/list` 302 → Access。
-- **待 Alan 完成**：建 API token（Account › Access: Apps and Policies › Edit，仅本账户，设到期日），存 1Password；然后 `npx wrangler secret put CF_ACCESS_API_TOKEN`、`npx wrangler secret put ADMIN_EMAIL`，再从带 `site/private/` 的目录 `npx wrangler deploy`，按 `docs/INVITEE-ADMIN.md` 验证。
-- 阶段：本地提交 ✓ / 已推送 ✓ / 已合并 ✓ / 已部署 ✗（Worker 仍是旧版本）/ 已线上验证：仅 Access 跳转 ✓。
+- **线上检查（部署前，旧 Worker 版本）**：`/` 200；`/private/data/index.json` 302 → Access；`/admin/invitees`、`/admin/invitees/list` 302 → Access。
+- **部署记录（2026-11-30 17:36 UTC+7）**：Alan 按文档自建账户级 API token（verify = active，可读共享策略；具体权限范围未逐项核对），由他存 1Password。Worker secrets `CF_ACCESS_API_TOKEN`、`ADMIN_EMAIL`（取自管理员策略，未打印）已设置，`USER_PREFS` 保留。`npx wrangler deploy` 从 main `e8c79cf` 部署（静态资源无变化）→ Version **a9278f24-8edf-4859-8296-339c2cafc02c**。中间两个版本 a0ca6365 / 5f57dc7c 是 `secret put` 产生的旧代码版本。回滚：`npx wrangler rollback d74768b1-a232-4d30-80a1-d223aa2edb03`（加管理入口前的版本），或删除 secret `CF_ACCESS_API_TOKEN` 让管理入口返回 503。
+- **部署后验证（匿名 curl）**：`/` 200；`/private/data/index.json` 302 → Access；`/admin`、`/admin/invitees`、`/admin/invitees/list` 302 → Access；匿名 POST add 302。共享 TV study 策略 include 2、require 1、updated_at 未变。增删受邀人留给 Alan 登录后实测（未做）。token 未设到期日（verify 无 expires_on），建议 Alan 补设并定期轮换。
+- 阶段：本地提交 ✓ / 已推送 ✓ / 已合并 ✓ / 已部署 ✓ / 已线上验证 ✓（匿名路径；管理员登录后的增删待 Alan 实测）。
 
 ## Gạo nếp gạo tẻ / Southern Vietnamese (2026-11-29) — live: 30 eps, 16,946 lines, 460 phrases with original-audio clips
 
