@@ -1,6 +1,13 @@
 # STATUS
 
-Updated 2026-11-29 (Asia/Saigon, UTC+7).
+Updated 2026-11-30 (Asia/Saigon, UTC+7).
+
+## 受邀人管理入口 /admin/invitees (feat/invitee-admin, 2026-11-30) — PR 已开，未部署
+
+- **名单唯一来源**：Cloudflare Access 可复用策略「TV study: Alan + Linh via Google」（`TV_POLICY_ID`）的 include 邮箱规则，require = Google 登录方式；同时挂在「TV study private」和孤立的「TV study private (preview)」上。无 Access Group；Worker 不维护允许列表，`USER_PREFS` 只管显示偏好。管理入口直接 GET/PUT 这条策略，不另存名单。
+- **入口**：`/admin/invitees`（页面）、`/admin/invitees/list`、`POST /admin/invitees/add|remove`。独立 Access 应用（只放 Alan）+ Worker 再验 JWT（aud = `ADMIN_ACCESS_AUD`）且邮箱 == secret `ADMIN_EMAIL`；Origin + JSON + 绑定 JWT 的 CSRF token；删管理员/删光/重复/非法邮箱均拒；API 失败 502 不泄露邮箱或 token。管理配置不全时返回 503。
+- **部署前需要 Alan 确认**（见 `docs/INVITEE-ADMIN.md`）：新建 Access 应用「TV study invitee admin」(`tv.alanzhu.dev/admin`，Alan-only 策略，开 Cookie Path attribute)；新建 token（Account › Access: Apps and Policies › Edit，仅本账户）存 1Password + Worker secret `CF_ACCESS_API_TOKEN`；secret `ADMIN_EMAIL`；把新 AUD 填进 `ADMIN_ACCESS_AUD`；然后部署。
+- 阶段：本地提交 ✓ / 已推送 ✓ / 已合并 ✗ / 已部署 ✗ / 已线上验证 ✗。
 
 ## Gạo nếp gạo tẻ / Southern Vietnamese (2026-11-29) — live: 30 eps, 16,946 lines, 460 phrases with original-audio clips
 
@@ -93,9 +100,9 @@ Review: Antigravity `agy --mode plan --model gemini-4-argon-high` on this batch 
 - Earlier LLM pipeline (unchanged): 1,368 DeepSeek `deepseek-chat` calls, 0 GLM; about US$1.25 off-peak.
 
 ## Preview (retired 2026-11-29)
-- The preview Worker and custom domain were deleted. Only production is live. There is no preview environment. Test locally with `wrangler dev`. The orphaned preview Access app awaits separate removal.
-- Worker `language-learning-with-tv-shows-preview`. Version ID: `0cea8dfa-e242-4d18-ac38-460b82d69bae` (2026-11-28 06:28 UTC+7).
-- Anonymous checks: `/` → 200 (title 看剧学语言); `/app.js`, `/lib/catalog.js`, `/styles.css` → 200; `/private` and `/private/data/index.json` → 302 to `alaninsights.cloudflareaccess.com` (preview Access AUD).
+- The preview Worker and custom domain were deleted. Only production is live. There is no preview environment. Test locally with `wrangler dev`. Removing the orphaned preview Access app requires Alan's explicit approval.
+- Before retirement, the preview Worker was `language-learning-with-tv-shows-preview`. Version ID: `0cea8dfa-e242-4d18-ac38-460b82d69bae` (2026-11-28 06:28 UTC+7).
+- Anonymous checks before retirement: `/` → 200 (title 看剧学语言); `/app.js`, `/lib/catalog.js`, `/styles.css` → 200; `/private` and `/private/data/index.json` → 302 to `alaninsights.cloudflareaccess.com` (preview Access AUD).
 
 ## Production
 - URL: https://tv.alanzhu.dev/

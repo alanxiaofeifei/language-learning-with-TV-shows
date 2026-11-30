@@ -6,14 +6,17 @@
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",
-    "run_worker_first": ["/private/*"]
+    "run_worker_first": ["/private/*", "/admin", "/admin/*"]
   },
   "workers_dev": false,
   "preview_urls": false,
-  // Production. Access app "TV study private" protects tv.alanzhu.dev/private (owner Google login only).
+  // Production admin secrets: ADMIN_EMAIL and CF_ACCESS_API_TOKEN.
   "vars": {
     "ACCESS_TEAM_DOMAIN": "https://alaninsights.cloudflareaccess.com",
-    "ACCESS_AUD": "7ced6fd4afa7c36a8ca62b7818a54e23cd90f046e2e90d2068c17cf526e948b6"
+    "ACCESS_AUD": "7ced6fd4afa7c36a8ca62b7818a54e23cd90f046e2e90d2068c17cf526e948b6",
+    "ADMIN_ACCESS_AUD": "",
+    "CF_ACCOUNT_ID": "ea884be522b147922e986feade4a2cfb",
+    "TV_POLICY_ID": "b5835044-0de9-44d8-8db1-fa27807e7af9"
   },
   "routes": [{ "pattern": "tv.alanzhu.dev", "custom_domain": true }]
 }
