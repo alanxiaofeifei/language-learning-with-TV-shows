@@ -18,18 +18,5 @@
     "CF_ACCOUNT_ID": "ea884be522b147922e986feade4a2cfb",
     "TV_POLICY_ID": "b5835044-0de9-44d8-8db1-fa27807e7af9"
   },
-  "routes": [{ "pattern": "tv.alanzhu.dev", "custom_domain": true }],
-  "env": {
-    // Preview: `npx wrangler deploy --env preview`. Access app "TV study private (preview)".
-    "preview": {
-      "name": "language-learning-with-tv-shows-preview",
-      "workers_dev": false,
-      "preview_urls": false,
-      "vars": {
-        "ACCESS_TEAM_DOMAIN": "https://alaninsights.cloudflareaccess.com",
-        "ACCESS_AUD": "ea7514ed7acbb7c96fd553b233f34427c3149169da680e96a5cde650e579465f"
-      },
-      "routes": [{ "pattern": "tv-preview.alanzhu.dev", "custom_domain": true }]
-    }
-  }
+  "routes": [{ "pattern": "tv.alanzhu.dev", "custom_domain": true }]
 }

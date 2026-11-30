@@ -99,8 +99,8 @@ Review: Antigravity `agy --mode plan --model gemini-4-argon-high` on this batch 
 - Long track: 260 weeks; first-pass deep weeks cover P01–P82 once; year 5 cycles the whole show.
 - Earlier LLM pipeline (unchanged): 1,368 DeepSeek `deepseek-chat` calls, 0 GLM; about US$1.25 off-peak.
 
-## Preview
-- URL: https://tv-preview.alanzhu.dev/
+## Preview (retired 2026-11-29)
+- The preview Worker and custom domain were deleted. Only production is live. There is no preview environment. Test locally with `wrangler dev`. The orphaned preview Access app awaits separate removal.
 - Worker `language-learning-with-tv-shows-preview`. Version ID: `0cea8dfa-e242-4d18-ac38-460b82d69bae` (2026-11-28 06:28 UTC+7).
 - Anonymous checks: `/` → 200 (title 看剧学语言); `/app.js`, `/lib/catalog.js`, `/styles.css` → 200; `/private` and `/private/data/index.json` → 302 to `alaninsights.cloudflareaccess.com` (preview Access AUD).
 
