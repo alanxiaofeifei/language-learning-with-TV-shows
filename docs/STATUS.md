@@ -2,12 +2,14 @@
 
 Updated 2026-11-30 (Asia/Saigon, UTC+7).
 
-## 受邀人管理入口 /admin/invitees (feat/invitee-admin, 2026-11-30) — PR 已开，未部署
+## 受邀人管理入口 /admin/invitees (2026-11-30) — 已合并，Access 应用已建，Worker 未部署（等 token）
 
-- **名单唯一来源**：Cloudflare Access 可复用策略「TV study: Alan + Linh via Google」（`TV_POLICY_ID`）的 include 邮箱规则，require = Google 登录方式；同时挂在「TV study private」和孤立的「TV study private (preview)」上。无 Access Group；Worker 不维护允许列表，`USER_PREFS` 只管显示偏好。管理入口直接 GET/PUT 这条策略，不另存名单。
-- **入口**：`/admin/invitees`（页面）、`/admin/invitees/list`、`POST /admin/invitees/add|remove`。独立 Access 应用（只放 Alan）+ Worker 再验 JWT（aud = `ADMIN_ACCESS_AUD`）且邮箱 == secret `ADMIN_EMAIL`；Origin + JSON + 绑定 JWT 的 CSRF token；删管理员/删光/重复/非法邮箱均拒；API 失败 502 不泄露邮箱或 token。管理配置不全时返回 503。
-- **部署前需要 Alan 确认**（见 `docs/INVITEE-ADMIN.md`）：新建 Access 应用「TV study invitee admin」(`tv.alanzhu.dev/admin`，Alan-only 策略，开 Cookie Path attribute)；新建 token（Account › Access: Apps and Policies › Edit，仅本账户）存 1Password + Worker secret `CF_ACCESS_API_TOKEN`；secret `ADMIN_EMAIL`；把新 AUD 填进 `ADMIN_ACCESS_AUD`；然后部署。
-- 阶段：本地提交 ✓ / 已推送 ✓ / 已合并 ✗ / 已部署 ✗ / 已线上验证 ✗。
+- **代码**：PR #12 squash-merged → `f30b0e6`（2026-11-30 UTC+7）。测试 79/79，check-no-private ok，workerd 本地冒烟通过；Claude Code (claude-opus-5-5, high) 复核 approve。PR #13 → `67fd006` 填入 `ADMIN_ACCESS_AUD`。
+- **名单唯一来源**：Access 可复用策略「TV study: Alan + Linh via Google」（`TV_POLICY_ID`）的 include email 规则；Worker 不存名单，`USER_PREFS` 只管显示。该策略还挂在孤立的「TV study private (preview)」应用上（删除须 Alan 明确批准）。
+- **Access（2026-11-30 已建）**：应用「TV study invitee admin」`tv.alanzhu.dev/admin`（Google 登录、auto-redirect、Cookie path attribute、会话 1h），只关联新可复用策略「TV study invitee admin: Alan only via Google」（include 仅 Alan，require Google 登录方式）。共享 TV study 策略未改（include 数 2、updated_at 未变）。
+- **线上检查（2026-11-30，现有 Worker 版本）**：`/` 200；`/private/data/index.json` 302 → Access；`/admin/invitees`、`/admin/invitees/list` 302 → Access。
+- **待 Alan 完成**：建 API token（Account › Access: Apps and Policies › Edit，仅本账户，设到期日），存 1Password；然后 `npx wrangler secret put CF_ACCESS_API_TOKEN`、`npx wrangler secret put ADMIN_EMAIL`，再从带 `site/private/` 的目录 `npx wrangler deploy`，按 `docs/INVITEE-ADMIN.md` 验证。
+- 阶段：本地提交 ✓ / 已推送 ✓ / 已合并 ✓ / 已部署 ✗（Worker 仍是旧版本）/ 已线上验证：仅 Access 跳转 ✓。
 
 ## Gạo nếp gạo tẻ / Southern Vietnamese (2026-11-29) — live: 30 eps, 16,946 lines, 460 phrases with original-audio clips
 
