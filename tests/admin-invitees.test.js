@@ -264,9 +264,9 @@ test('admin config: missing/blank required vars or ADMIN_ACCESS_AUD === ACCESS_A
       }
     }
 
-    const preview = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: PRIVATE_AUD, ASSETS: baseEnv().env.ASSETS };
+    const unconfigured = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: PRIVATE_AUD, ASSETS: baseEnv().env.ASSETS };
     for (const path of ['/admin', '/admin/', '/admin/invitees']) {
-      const res = await worker.fetch(new Request(ORIGIN + path), preview);
+      const res = await worker.fetch(new Request(ORIGIN + path), unconfigured);
       assert.equal(res.status, 503);
       assertAdminHeaders(res);
       assertNoSecretOrEmailLeak(await res.text());
