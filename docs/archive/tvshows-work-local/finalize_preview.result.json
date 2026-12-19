@@ -1,0 +1,35 @@
+{
+  "finishedAt_UTC7": "2026-11-28T03:38:25+07:00",
+  "clips2Done": 82,
+  "stats": {
+    "parts": 82,
+    "lines": 28900,
+    "phrases": 1239,
+    "clips": 419,
+    "glmParts": []
+  },
+  "usage": {
+    "calls": 1368,
+    "providers": [
+      "deepseek"
+    ],
+    "models": [
+      "deepseek-chat"
+    ],
+    "prompt_cache_hit_tokens": 343168,
+    "prompt_cache_miss_tokens": 2936834,
+    "completion_tokens": 1351639,
+    "est_usd_flash_offpeak": 1.2525,
+    "est_usd_flash_peak": 2.5051,
+    "pricing_note": "Official DeepSeek V4.1 Flash 2026 rates; deepseek-chat is a legacy alias billed at Flash. usage.jsonl has no timestamps; generation around 17:00 UTC Fri 2026-11-27 is off-peak."
+  },
+  "sampleSrt": "private/srt/VeNhaDiCon_P01_08B-aPzkLAg.srt",
+  "sampleClip": "private/audio/P66/p66-09.mp3",
+  "privateSrtCount": 82,
+  "privateClipCount": 419,
+  "preview": {
+    "url": "https://tv-preview.alanzhu.dev/",
+    "publicHttp": "200",
+    "privateAnonymousLocation": "https://alaninsights.cloudflareaccess.com/cdn-cgi/access/login/tv-preview.alanzhu.dev?kid=ea7514ed7acbb7c96fd553b233f34427c3149169da680e96a5cde650e579465f&meta=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6IjZiYzc1NDZlMjk2YTNiMDc0NDZiN2Q0MjE0MjM5ZDM5YTAxNjRiZmQ4NTc0MzQ4MDRiN2UxNWYxMDBlZTY4MWIifQ.eyJ0eXBlIjoibWV0YSIsImF1ZCI6ImVhNzUxNGVkN2FjYmI3Yzk2ZmQ1NTNiMjMzZjM0NDI3YzMxNDkxNjlkYTY4MGU5NmE1Y2RlNjUwZTU3OTQ2NWYiLCJob3N0bmFtZSI6InR2LXByZXZpZXcuYWxhbnpodS5kZXYiLCJyZWRpcmVjdF91cmwiOiIvcHJpdmF0ZS9kYXRhL2luZGV4Lmpzb24iLCJzZXJ2aWNlX3Rva2VuX3N0YXR1cyI6ZmFsc2UsImlzX3dhcnAiOmZhbHNlLCJpc19nYXRld2F5IjpmYWxzZSwiZXhwIjoxNzk1ODEyMjA1LCJuYmYiOjE3OTU4MTE5MDUsImlhdCI6MTc5NTgxMTkwNSwiYXV0aF9zdGF0dXMiOiJOT05FIiwibXRsc19hdXRoIjp7ImNlcnRfaXNzdWVyX2RuIjoiIiwiY2VydF9zZXJpYWwiOiIiLCJjZXJ0X2lzc3Vlcl9za2kiOiIiLCJjZXJ0X3ByZXNlbnRlZCI6ZmFsc2UsImNvbW1vbl9uYW1lIjoiIiwiYXV0aF9zdGF0dXMiOiJOT05FIn0sInJlYWxfY291bnRyeSI6IlZOIiwiYXBwX3Nlc3Npb25faGFzaCI6IjUyZDhkNDc4Nzk1MWVkNDU1NGY1ZjUxYWM2NWU0MjMzZDEzZmQwZmQ1ZDdjYmFmOTEyN2ZkZDNlZjIzN2I0Y2IifQ.Zb0bwFdjx8ZDp8tjnjaZHIu6SQsRMVJF7p6OsDpfL1b7vxd5kDA5nEdLBcM8ylDAwCaNXP16BzmGVrFTkd3m-xEAC4w0mRQMeznf6PPiJcfFvNEDN4khOvDdqw1uz4iG0cRga1IF8Bnxm2u3Gocf-PkTu67vvFnFRRxa3W7bKfl1T9OXezn4t4Y0hrk_2vLyYfnYi51CLdZ33NKJ3ToaJAGBpdRiZWy1xsA29BiWheGDscqNz-egole9O_TPD4GdatTv14vEBpM72kF29lDLF96sG7SSyORxmi_X9oycuE_wD3WFfC00QO55Yltdbu6jKZBXp1W4HHzLM5XxITL9mw&redirect_url=%2Fprivate%2Fdata%2Findex.json"
+  }
+}

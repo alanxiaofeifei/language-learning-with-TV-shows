@@ -1,0 +1,276 @@
+zephyr4123/snug	让远程 Mac 在任意设备上获得原生级体验。支持 UU远程、CrossDesk 与向日葵（官方适配版）的显示与触控增强：手机、平板、电脑各有专属屏幕，画面铺满、字号随屏，原生触屏手势，App 资源库。Make your remote Mac native on any device: display and touch enhancements for UU Remote, CrossDesk and Sunlogin (official port), with a dedicated screen for every phone, tablet and computer, native touch gestures and an App Library.
+anefzaoui/misterdownloadmanager	misterdownloadmanager: The ultimate open-source, clean-room download manager written from scratch in pure Rust for Windows, Mac, and Linux
+NVIDIA/auto-ontology	Auto Ontology is a Python framework for building semantic, graph-based reasoning layers over data. It enables deterministic query generation, better context retrieval, and more explainable AI for LLM and agent workflows.
+GoogleChrome/modern-web-guidance-src	Keep your coding agent up to date with the latest web best practices
+google/elephant-goldfish-model	Open-source plugin for designing and reviewing software with agents
+ag-ui-protocol/ag-ui	AG-UI: the Agent-User Interaction Protocol. Bring Agents into Frontend Applications.
+we-promise/sure	The personal finance app for everyone (by everyone)
+omarqaterge/hermes-mobile-app	Your agent, on your phone. A native Android app for Hermes Agent, running entirely on-device (Termux).
+freestylefly/WeChatBridge	微信聊天记录一键转发到 AI Agent 与 Obsidian 的原生 macOS 工具
+DeanChensj/jiangshan-map	江山时序 · 中国历史交互地图时间轴 (403 BCE – Present) | Interactive Historical Atlas of China across 18 dynasties, 200+ territory snapshots, ancient-to-modern place genealogy & classical poetry routes
+Verlintas/NOIR	手机隐私审计：用 adb 扫出 Android 应用的权限、上报端点与数据流向，并给出可回滚的处置。Desktop Android leak audit: permissions, endpoints, data flows, reversible fixes.
+storytold/craft-anything	Craft Anything: understand how any software works, and craft your own.
+meta/astryx	An open source design system that's fully customizable and agent ready
+D4Vinci/Scrapling	🕷️ The BEST Web Scraping framework that handles everything from a single request to a full-scale crawl! Don't be shy, join here: https://discord.gg/EMgGbDceNQ and follow here for daily tips and tricks: https://x.com/Scrapling_dev
+CzJam/gjgjxweb	《搞机工具箱》Web移植版
+ccch1mneyyy/dsh-Go	dsh-go — DeepSeek Harness 装进口袋：手机本机运行，也能遥控你的电脑。
+nengong/download-anything	面向 AI Agent 与终端的全能下载与归档工具 / All-in-one CLI & Skill to download anything: videos, docs, cloud drives, music, papers & books
+OpenSenseNova/SenseNova-6.8-Code2Video	The first open-source model for code-driven video creation.
+Gathin23/cleanyourtv	Debloat any Android or Google TV over Wi-Fi and get an Apple TV-style home.
+c1overzz/dsh-bili-scroll	DSH 插件：每天替你刷一轮 B站，读字幕挑出值得的、写一份日报，值得的 @ 你
+kukemc/bili-cli	为 AI Agent 设计的哔哩哔哩命令行工具：扫码登录、看视频、评论、私信、发动态、投稿，全部 JSON 输出
+yoruuuchan/akari-pulse	Getting real health data off a vivo WATCH GT (BlueOS watch) into a self-hosted backend + MCP - research notes & working reference
+T-Auto/dsh-ops	A toolkit for low-level operations in DSH, designed to reduce token usage and task execution time / DSH 底层操作工具插件，旨在减少 Token 消耗与任务耗时
+Tongyi-MAI/OpenGCUA	An open-source stack for generalist computer-use agents, combining code execution, GUI interaction, and cross-device control.
+aozorae/Edgechat	 完全运行于 Cloudflare Worker的现代聊天系统：实时通信、Telegram 双向桥接、消息与文件加密 A modern, self-hosted team chat built on Cloudflare — realtime messaging, Telegram bridge, encrypted messages & files, and WebMCP. |
+KnifeLemon/Filee	Free, open-source file converter. Convert 263 formats offline by drag & drop — images, PDF, Word, Excel, PowerPoint, HWP/HWPX, video, audio, e-books and archives. No upload, no Office needed.
+wheresryan22/anatomy	An agent skill for creating detailed, interactive isometric illustrations of real-world machines and complex systems. Generates polished SVGs with optional WebGL shaders and 3D effects.
+Droid-Deck/DroidDeck	DroidDeck brings the SteamOS experience to Android
+morluto/rea	Reverse engineer anything with agents, from app behavior down to native binaries.
+hugohe3/ppt-master	AI turns documents or topics into real, native PowerPoint decks—with native shapes, transitions and animations, data-backed charts and tables on demand, audio narration from speaker notes, and support for your own .pptx templates. · by Hugo He
+metasequoiaime/msime-windows	水杉输入法 Windows 产品：TSF、Server、GUI、设置页与安装器。内测：tg: https://t.me/msimegroup QQ Group: 1130214982(二群)
+eternity4719/HowToLiveBetter	高性价比人生指南: 长寿防病、急救、省钱理财、法律红线、失业与工伤、医保社保、恋爱婚育、怀孕育儿、创业与做平台合规、出国与技能。每条写明成本、收益、证据等级和原始出处，只引期刊论文与官方文件。
+yamanacn/oldx-oneshot	
+omlahore/RemoveMacAI	Turn off Apple Intelligence and delete its models on your Mac. Optional tweaks for analytics, ads and pop-ups. A native app and CLI, and every change can be undone.
+browser-use/video-use	Edit videos with coding agents
+paperclipai/paperclip	The open-source app everyone uses to manage agents at work
+YerongAI/Office-Tool	Office Tool Plus localization projects.
+Bibapcs/BibaYanji	笔吧验机：二手/新机到手后的验机工具
+yihui-dev/awesome-opus5-5-videos	A growing collection of viral videos made with Claude Opus 5.5 and the prompts behind them. Watch each original next to a live remake on Skillry. Updated regularly.
+Finderchangchang/brewreel	精酿 BrewReel：让 DeepSeek 这类便宜模型也能做出好看的竖版宣传片。写一份产品简报，AI 挑镜头、写文案，一条命令出片。3 种配方、6 个行业、广告法校验，开源可商用。
+google/artemis	ARTEMIS turns natural-language instructions into reliable Android automation. It automates end-to-end workflows, captures logs, and integrates seamlessly with AI coding assistants such as Antigravity, Codex, and Claude Code.  It also achieves 99%+ success rate on AndroidWorld Benchmark.
+aloth/awesome-ai-agents	A curated list of AI agent frameworks, tools, platforms, research papers, and resources
+Fei-Craft/real-api-pricing	真实 API 定价：订阅月费 ÷ 实际可用 token，含额度、单价与分榜帕累托图。Real API pricing: subscription fee ÷ usable tokens, with allowance, unit-price, and leaderboard Pareto charts.
+trustfuture/simon-skills	不露脸做视频账号的 AI skill 合集：调查长片 + 手绘白板讲解视频，一句选题出片、配音字幕、封面与各平台文案
+op7418/guizang-product-video-skill	归藏 product video skill：复用真实产品组件和设计语言，用代码制作软件更新宣传片。包含分镜文案、原创配乐、动作音效与视频渲染，支持 Claude Code 和 Codex。
+AgriciDaniel/compass	Compass: run your whole life out of Obsidian. Daily questions, quarterly retreats, planning, habits, tasks, writing, and an AI assistant in the vault.
+521xueweihan/HelloGitHub	:octocat: 分享 GitHub 上有趣、入门级的开源项目。Share interesting, entry-level open source projects on GitHub.
+mizorewww/laya-coreml	Local Laya typed decisions on Apple Core ML and Neural Engine. Validated ports, ~5 ms short decisions on M3 Max, reproducible speed and energy benchmarks.
+jev-chat/jev-chat-jarvis	The chat decision assistant: before you reply, Jev reads the chat, judges intent and risk, and drafts replies you fill in with one tap. You press send. Android · Windows · macOS · iOS | 聊天辅助决策工具：先看懂对方再回复，发不发由你。
+Tencent/WeVisDoc	WeVisDoc is an end-to-end document parser for page images. Fine-tuned from Qwen3-VL-2B-Instruct and Qwen3-VL-4B-Instruct, it turns a page into structured Markdown, with LaTeX formulas and HTML tables.
+cc1a2b/beamit	Share files between any devices. No app. No signup. No limits.
+reticlehq/reticle	AI agents can generate code, but still struggle to understand what they build. Reticle brings Jev-style machine-native runtime perception to web & desktop applications.
+y0usaf/pi-jev	TypeSafe Jev as a decision layer for the Pi coding agent: a measured tool-call gate plus jev_ask for typed, calibrated answers
+tamaratran/fast-jev-compaction	Claude Code plugin that replaces the compaction summary with Jev decisions: every tool call and result is scored in one fast request, stale ones are dropped or truncated, everything kept stays verbatim.
+ikermoel/open-alternative-jev	Open-source alternative to TypeSafe's Jev: a System One style model layer that gives typed, calibrated decisions from any open-weights LLM in one forward pass (HF + vLLM), with honest benchmarks
+TianyuCodings/NanoJev	A nano replica of Jev: parallel decisions, dynamic candidates, and an end-to-end training pipeline.
+superagents-lab/jev-search	Search the web with TypeSafe's Jev: source selection, query understanding and relevance ranking. Built with Search1API.
+Ying-Kai-Liao/jev-browser	Browser automation where an LLM plans and Jev (Typesafe System One) decides. Library, CLI and MCP server.
+jkudish/jev-mcp	Fast, cheap, typed judgments from TypeSafe's Jev model, as MCP tools.
+kerpopule/hermes-jev-skills	Jev-powered model routing, memory, compaction, skill selection, computer and browser use for Hermes agents (also Claude Code and Codex)
+yibie/awesome-jev	A curated list of public projects, integrations, and discussions built on Jev — TypeSafe AI's System One model for typed decisions.
+typesafe-ai/system-one-adapter-python	Drop-in TypeSafeClient replacement backed by LLM APIs
+typesafe-ai/typesafe-sdk-js	The official TypeScript/JavaScript library for the TypeSafe API
+typesafe-ai/typesafe-sdk-python	The official Python library for the TypeSafe API
+typesafe-ai/skills	Agent skills for building with TypeSafe's System One API
+trycua/cua	Scale computer-use 2.0 with open-source drivers, cross-OS sandboxes, and benchmarks for training, evaluation, and data generation.
+AbdelStark/awesome-typesafe-jev	Awesome Jev: a source-backed field guide to TypeSafe's System One model, with SDKs, live demos, agent tools, and independent evaluations.
+stablyai/orca	Orca lets you run a fleet of bots with your own subscription (e.g. Claude Code, Grok, Agy, Codex). Available on desktop, mobile and remote runtime.
+browser-use/jev-ultrafast	Fastest and cheapest web agent
+microsoft/VibeVoice	Open-Source Frontier Voice AI
+jamiepine/voicebox	The open-source AI voice studio. Clone, dictate, create.
+raviumeshkulkarni-web/Fluence-Android	AI powerd Android voice typing app
+k2-fsa/sherpa-onnx	Speech-to-text, text-to-speech, speaker diarization, speech enhancement, source separation, and VAD using next-gen Kaldi with onnxruntime without Internet connection. Support embedded systems, Android, iOS, HarmonyOS, Raspberry Pi, RISC-V, RK NPU, Axera NPU, Ascend NPU, x86_64 servers, websocket server/client, support 12 programming languages
+futo-org/voice-input	Offical FUTO Keyboard Issue Tracker and Source Mirror of https://gitlab.futo.org/keyboard/voiceinput
+devonmochi/byetype	ByeType 是一个 Markdown 驱动的 AI 语音输入工具，用多模态大模型直接处理原始音频（使用自己的APIKEY），编辑 Markdown 文件即可自定义专有词汇、转录规则和格式化策略，人名、术语、口水词、数字格式一次转录到位，减少二次修改。支持 macOS、Windows 和 iOS。
+Cdexs/Feiyin-IME	桌面端语音输入法，边说边显示、速度快准确率高，支持标点符号智能补全，支持中英互译，支持微信/飞书、office、email、Agent终端等不同场景的智能输出优化，词库自动学习越用越懂你！A desktop voice input method that displays text in real-time as you speak, offering both speed and high accuracy. It features intelligent punctuation completion and Chinese-English translation, with smart output optimization...
+NanmiCoder/cc-haha	本地优先的跨平台 Claude Code / AI Agent 桌面工作台：多 Agent 协作、Git Worktree、代码 Diff、技能市场、多模型、Computer Use、桌面宠物；支持微信、飞书、钉钉及 H5 等远程访问。 | Local-first Claude Code / AI Agent desktop workspace: multi-agent teams, Git worktrees, diffs, skills marketplace, multi-model, Computer Use, task-aware desktop pets; remote via WeChat, Feishu, DingTalk, Telegram, WhatsApp & H5.
+rlaope/oh-my-hermes	⚚ The ultrawork agent with AI coworkers wired into you
+shuguangnet/docker_backup_script	检测docker容器并自动备份挂载卷以及本地挂载目录
+LYiHub/pub-dsh-privacy-router	
+microsoft/SkillOpt	SkillOpt is a text-space optimizer that trains reusable natural-language skills for frozen LLM agents through trajectory-driven edits, validation-gated updates, and deployable best_skill.md artifacts.
+debpalash/VoiceStudio	VoiceStudio is the open-source, fully-local ElevenLabs alternative — voice cloning, voice design, video dubbing, dictation, transcription & audiobook creation in 646 languages.
+Tencent/WeMM-Embedding	WeMM-Embedding is a family of universal multimodal embedding models by the WeChat Vision Team at Tencent, supporting multimodal understanding and retrieval.
+gityuanbao/yuanbao-kangao	源宝看稿官方下载：Mac 与 Windows 桌面安装包。
+Semporia/TikTok-Unlock	TikTok 無需拔卡解鎖最新支援  iPhone &iPad 、TikTok&TikTok TestFlight，地區切換 、視頻發佈 、 live 直播 、點贊 評論、私信聊天等！
+TokenPLS/clash.md	Clash is back — this time it's native. 
+webadderallorg/Recordly	Create polished demo videos without editing skills. Mac/Windows/Linux
+Tianyu199509/DeskBox	A free, open-source Windows desktop organizer with native-feeling WinUI 3 widgets.
+amiaoapp/PicLite	PicLite 图轻 — 本地优先的跨平台图片与 GIF 压缩工具，支持悬浮窗、封面制作和 MCP / AI 接入。Privacy-first image & GIF compression for Web, Windows, macOS and Linux, with floating results, cover creation and MCP / AI integration.
+pmh1314520/MCTier	A virtual LAN gaming tool built for gamers, compatible with all LAN games. Easily bypass network restrictions to play with friends online. | 一款专为玩家打造的虚拟局域网联机工具，支持所有局域网游戏联机使用，让您可以轻松与好友跨越网络限制，享受联机游戏的乐趣。【QQ交流群：1075096452】
+THU-MAIC/OpenMAIC	Open Multi-Agent Interactive Classroom — Get an immersive, multi-agent learning experience in just one click
+tashfeenahmed/freellmapi	10.1 billion tokens per month. 87 free LLM providers. 1,313 free model endpoints. All behind one /v1 endpoint, plus any custom OpenAI-compatible endpoint. Smart routing, automatic failover, encrypted keys. Personal experimentation only.
+apache/maka	Apache Maka (Incubating) is a high-performance agent workspace that keeps a complete record of everything it did.
+openai/codex	Lightweight coding agent that runs in your terminal
+HarnessMD/munder-difflin	Coolest app to use agents. A local, multi provider and open source grok bot alternative. Build custom worlds for your claude code and codex like agents
+xiaotianfotos/indexed	A multimodal video memory for humans and AI agents
+tt-a1i/archify	Turn any idea, plan, or codebase into an interactive diagram or one-page answer: 10 diagram types, Architecture Diagnosis, Story video and PR walkthroughs. An Agent Skill for Claude Code, Codex, Cursor and more.
+Wei-Shaw/sub2api	Sub2API 一站式开源中转服务，让 Claude、Openai 、Gemini、Grok订阅统一接入，支持拼车共享，更高效分摊成本，原生工具无缝使用。
+helloyangy/CLIProxyAPI-Tutorial	CLIProxyAPI教程，反代大模型API，兼容强、上手快
+helloyangy/CLIProxyAPI-Tutorial-Linux	CLIProxyAPI反代服务器部署教程
+router-for-me/Cli-Proxy-API-Management-Center	This is a WebUI interface based on CLI-Proxy-API, designed to simplify configuration modifications and runtime status monitoring.
+seakee/CPA-Manager-Plus	A self-hosted CPA / CLIProxyAPI management panel and AI gateway observability dashboard for requests, usage, cost, quota, failures, and account health.
+router-for-me/CLIProxyAPI	Wrap Antigravity, ChatGPT Codex, Claude Code, Grok Build, Muse Code, Devin as an OpenAI/Gemini/Claude/Codex compatible API service, allowing you to enjoy the free Gemini Series, GPT Series, Grok Series, Claude model through API
+freestylefly/awesome-gpt-image-2	Prompt as Code | GPT Image 2 / 2.5 提示词与案例库，530+ 个案例、20+ 套工业级模板与可复用 Skills，新增 2.5 同提示词对比专区，附完整提示词与生成记录，持续更新。
+agefanscom/website	AGE animation official website URL release page（AGE动漫官网网址发布页）
+jundot/omlx	LLM inference server with continuous batching & SSD caching for Apple Silicon — managed from the macOS menu bar
+img2threejs/img2threejs	Rebuild the object in a reference image as a code-only, procedural, quality-gated, animation-ready Three.js model. Token-efficient image-to-3D.
+hanydd/BilibiliSponsorBlock	一款跳过小电视视频中恰饭片段的浏览器插件，移植自 SponsorBlock。A browser extension to skip sponsored segments in videos, ported from the SponsorBlock
+yihong0618/gitblog	People Die, but Long Live GitHub
+ViggoZ/juya-daily	
+JCodesMore/ai-website-cloner-template	Clone any website with one command using AI coding agents
+nextlevelbuilder/ui-ux-pro-max-skill	An AI skill that provides design intelligence for building professional UI/UX across multiple platforms.
+RobMitt/grill-me-skill	Claude Code / Cowork skill: interview the user relentlessly until reaching shared understanding
+yandexdataschool/nlp_course	YSDA course in Natural Language Processing
+ZuodaoTech/everyone-can-use-english	人人都能用英语
+Shubhamsaboo/awesome-llm-apps	100+ AI Agents, Agent Skills and RAG Apps - Free and Open Source.
+yetone/cumora	Where agent teams gather. Cross-platform team chat where AI agents are first-class teammates — with cloud or bring-your-own (Claude Code / Codex) brains.
+openTrinity/mycontext	MyContext is a local-first desktop app for everyday communication and knowledge work
+Shrey113/Android-Dex	Universal Samsung DeX alternative for all Android devices. Run Android apps on Windows, Linux & macOS with resizable windows, advanced FPS gaming controls, and high-performance wireless ADB mirroring.
+cathrynlavery/diagram-design	Editorial diagram design for Claude Code, Codex, GitHub Copilot, Cursor, Factory Droid, Qoder, and Pi. 52 diagram types. Self-contained HTML + SVG. No shadows. No Mermaid slop.
+QwenLM/Qwen-MM-Plugins	Make any agent harness multimodal-native.
+unslothai/unsloth	Local UI to run and train LLMs and diffusion models. Supports GGUF, MLX, Qwen3.8, DeepSeek-V4.1, MiniMax-H3, Gemma 4, FLUX and more.
+deepseek-ai/deepseek-harness	DeepSeek Harness: Everything is a Plugin.
+index-tts/index-tts	An Industrial-Level Controllable and Efficient Zero-Shot Text-To-Speech System
+PrimeIntellect-ai/prime-agent	A self-improving RLM agent for coding workflows and long-running autonomous tasks.
+Lake1059/FFmpegFreeUI	3FUI 是 ffmpeg 在 Windows 上的轻度专业交互外壳，收录大量参数，界面美观，交互友好。此项目面向国内使用环境，让普通人也能够轻松压制视频和转换格式。
+herdrdev/herdr	the runtime your coding agents live on
+swufe-xiongmin/free_premium_ai	收录可以免费使用能力较强的AI的合集，尽量筛选较为稳定的平台，但希望合理预期，免费，稳定，高性能是不可能三角A list of highly capable AI models you can use for free. We’ve tried to select the most stable platforms, but keep in mind the "impossible triangle": you can’t always have free, stable, and high performance all at once.
+Jasonzhu1207/ZenConverter	Local Android file converter built with Kotlin and Jetpack Compose. Convert files on device, with no ads, accounts, or upload-based fallback.
+pattern-ai-labs/gstack-joins-meeting	
+wassgha/rescript	🎬 Open source, transcript-based video/audio editor that lives in the browser.
+zhaoxuya520/reverse-skill	Reverse Engineering / Authorized Penetration Testing / Security Research Skill Router Pack AI-powered routing + On-demand toolchain bootstrapping + Self-evolving knowledge base  Supports Claude Code, Kiro, Cursor, Cline, and other AI coding clients 逆向/渗透/安全技能路由包 - AI 自动路由 + 按需自举工具链 + 自动进化经验库 | 支持 Claude Code / Kiro / Cursor / Cline 等代码 AI 客户端
+TencentCloud/TencentDB-Agent-Memory	TencentDB Agent Memory is a team-level memory hub for AI Agents — turning conversations, docs, and code into four reusable memory assets (Chat Memory, Skill, LLM-Wiki, Code-Graph) that are governed, shared, and equipped across agents and frameworks.
+firecrawl/pdf-inspector	Fast Rust library for PDF inspection, classification, and text extraction. Intelligently detects scanned vs text-based PDFs to enable smart routing decisions.
+InterceptSuite/ProxyBridge	Proxy Client to force proxy to any Windows, MacOS, Linux, Android & iOS Application TCP and UDP traffic
+Adpro-Team/GKD_THS_List	GKD第三方订阅收录名单
+Lin-arm/GKD_subscription	用于安卓 GKD 的第三方订阅规则 (👻Fork版)
+ethanfel/ComfyUI-MiniMax-H3-Guide	Guided MiniMax H3 prompt preparation node for ComfyUI
+CherryHQ/cherry-studio	Your AI workspace for models, agents, and productivity.
+youhunwl/TVAPP	 收集全网 Android TV电视盒子应用，涵盖影视、直播、K歌、工具、游戏等类型，整理优质APK资源，支持便捷下载与自动更新。提供安全验证、分类索引与兼容性标注，助力用户打造家庭影音娱乐中心！              ✅ TVBox/影视仓等影音壳接口配置源。
+FongMi/TV	
+vorssaint/vorssaint-utils	Free and open-source macOS menu bar toolkit.
+Yu9191/wloc	修改 Apple 网络定位（gs-loc）返回坐标 · 支持 Surge / Quantumult X / Loon / Stash · 快捷指令一键设置/恢复定位
+virgiliojr94/book-to-skill	Turn any technical book PDF into a Claude Code skill — ready to study, reference, and use while you work.
+bojieli/ai-agent-book	《深入理解 AI Agent：设计原理与工程实践》（李博杰 著）开源主仓库：全书正文、编译版 PDF 与按章配套代码
+alibaba/open-code-review	Secure, fast, efficient, battle-tested at Alibaba's scale. Hybrid architecture code review tool: deterministic pipelines + LLM Agent, precise line-level comments, built-in multi-language ruleset (NPE, thread-safety, XSS, SQL injection), OpenAI & Anthropic compatible.
+permissionlesstech/bitchat	bluetooth mesh chat, IRC vibes
+codecrafters-io/build-your-own-x	Master programming by recreating your favorite technologies from scratch.
+MDX-Tom/gpt-instruct	A Codex jailbreak prompt and test pack for gpt. 针对 gpt 系列的 Codex 破甲提示词与测试包。
+fishjar/kiss-translator	A simple, open source bilingual translation extension & Greasemonkey script (一个简约、开源的 双语对照翻译扩展 & 油猴脚本)
+VoltAgent/awesome-design-md	A collection of DESIGN.md files analysis by popular brand design systems. Drop one into your project and let coding agents generate a matching UI.
+OpenMOSS/MOSS-Transcribe-Diarize	A 0.9B model for long-form transcription in 50+ languages with speaker diarization, timestamps, and acoustic event awareness
+iOfficeAI/OfficeCLI	OfficeCLI is the first and best Office suite  purpose-built for AI agents to read, edit, and automate Word, Excel, and PowerPoint files. Free, open-source, single binary, no Office installation required.
+Zackriya-Solutions/meetily	Privacy-first AI meeting note taker for Windows, macOS and Linux. Free, open source (MIT). On-device Whisper/Parakeet transcription and speaker diarization, no meeting bot. Open-source alternative to Granola, Otter and Fireflies. https://meetily.ai
+ai-job-search-dev/ai-job-search	The job search that runs on your machine. AI job application framework built on Claude Code: evaluate postings, tailor CVs, write cover letters, prep interviews. Fork it and own it.
+Chunyu33/viap	Windows application management and data migration tool.
+ifer47/markeron	Lightweight (~1.5 MB) open-source screen annotation with click-through mode and keyboard-first shortcuts. For demos, teaching, meetings & screen recording. Windows, macOS.
+hasaneyldrm/exercises-dataset	1,324-exercise fitness dataset — animation GIFs, 180×180 thumbnails, muscle-group & equipment data, and step-by-step instructions in 6 languages. The exercise data layer behind the LogPress app.
+steipete/CodexBar	Show usage stats for OpenAI Codex and Claude Code, without having to login.
+itsfatduck/optimizerDuck	Free, open-source Windows optimization tool for performance, privacy, and simplicity.
+laoma528/awesome-zhuiju-free	免费无广告的追剧资源指南，人工精选资源、每天检测资源有效性。收录在线影视、影视APP、网盘搜索、磁力BT、字幕、TVBox / 影视仓空壳软件/配置地址、IPTV直播源、会员拼团、影视相关开源项目。开源，社区共同维护。
+BigDawnGhost/wenyi	将被语言阻隔的作品，带到读者的语言中。Bringing literature into your language.
+Fei-Away/Codex-Dream-Skin	Codex Dream Skin
+ayghri/i-have-adhd	A skill to stop your coding agent from burying the answer. ADHD-friendly output.
+tinyhumansai/openhuman	The fastest, cheapest, most efficient open-source agent harness. Run more than 500 agents on a $10 VPS.
+citrolabs/ego-lite	The fastest browser for AI agents to run browser automation, built for sharing your logged-in browser state with your AI agents, like Codex or Claude Code, without disturbing you. Zero cost, zero config.
+crmeb/crmeb_java	Java商城 免费 开源 CRMEB商城JAVA版，SpringBoot + Maven + Swagger + Mybatis Plus + Redis + Uniapp +Vue+elementUI 包含移动端、小程序、PC后台、Api接口；有产品、用户、购物车、订单、积分、优惠券、营销、余额、权限、角色、系统设置、组合数据、可拖拉拽的form表单等模块，大量的减少了二开的成本。
+Jane-xiaoer/paper-collage-ad-codex	Codex skill for complete paper-cut collage ad production, local IndexTTS-2 voice cloning, animation, audio and MP4 QC
+ahujasid/mcp-for-blender	Community plugin to control Blender 3D with any LLM of your choice. Not affiliated with the official Blender Foundation.
+ripienaar/free-for-dev	A list of SaaS, PaaS and IaaS offerings that have free tiers of interest to devops and infradev
+usestrix/strix	Open-source AI penetration testing tool to find and fix your app’s vulnerabilities.
+xbtlin/ai-berkshire	AI 时代的伯克希尔：基于 Claude Code / Codex 的价值投资研究框架。巴菲特·芒格·段永平·李录四大师方法论 + 多Agent并行研究。| AI-era Berkshire: a value investing research framework built for Claude Code / Codex. 4 masters' methodologies + multi-agent adversarial analysis.
+google-labs-code/design.md	A format specification for describing a visual identity to coding agents. DESIGN.md gives agents a persistent, structured understanding of a design system.
+OthmanAdi/planning-with-files	Persistent file-based planning for AI coding agents and long-running tasks. Crash-proof markdown plans, session recovery after /clear and compaction, per-turn re-injection against context rot, deterministic completion gate. Manus-style. Install from npm, the Claude Code plugin marketplace, or npx skills. Codex, Cursor, OpenCode, 60+ agents.
+p-e-w/heretic	Training-free language model modification: Remove censorship, suppress slop, reduce sycophancy, and more
+career-ops-hq/career-ops	Open-source AI job search agent and job finder: scan job boards, score each job 1-5 against your CV before you apply, tailor an ATS-friendly resume and cover letter, get interview prep and an application tracker. It helps you fill in each application; you press Submit. Runs locally in Codex, OpenCode and other AI CLIs, or as a Claude Code plugin.
+OpenCut-app/OpenCut	The open-source CapCut alternative
+DeusData/codebase-memory-mcp	Local code intelligence for developers and AI agents. Connect code, docs and infrastructure in a persistent graph, with CBM Lens, MCP tools, agent integrations and change-aware test selection.
+soxoj/maigret	🕵️‍♂️ Collect a dossier on a person by username from 6K websites
+OpenMontageInc/OpenMontage	World's first open-source, agentic video production system. 12 production pipelines, 100+ tools, 700+ agent skill and production-knowledge files. Turn your AI coding assistant into a full video production studio.
+DietrichGebert/ponytail	Makes your AI agent think like the laziest senior dev in the room. The best code is the code you never wrote.
+anomalyco/models.dev	An open-source database of AI models.
+baidu/Unlimited-OCR	Unlimited OCR Works: Welcome the Era of One-shot Long-horizon Parsing.
+rclone/rclone	"rsync for cloud storage" - Google Drive, S3, Dropbox, Backblaze B2, One Drive, Swift, Hubic, Wasabi, Google Cloud Storage, Azure Blob, Azure Files, Yandex Files
+AMap-Web/amap-lbs-skill	适用于openclaw平台的高德地图综合服务，支持POI搜索、路径规划、旅游规划、周边搜索和热力图数据可视化
+garrytan/gbrain	Garry's Opinionated OpenClaw/Hermes Agent Brain
+zhongerxin/Cowart	
+chatwoot/chatwoot	Open-source live-chat, email support, omni-channel desk. An alternative to Intercom, Zendesk, Salesforce Service Cloud etc. 🔥💬
+addyosmani/agent-skills	Production-grade engineering skills for AI coding agents.
+OHF-Voice/piper1-gpl	Fast and local neural text-to-speech engine
+openclaw/openclaw-windows-node	Windows companion suite for OpenClaw
+google-gemma/gemma-skills	Skills for the Gemma and model/agent interactions
+pbakaus/impeccable	The design vocabulary for your coding agent. Steer with polish and bolder, review with critique and audit, catch AI slop before it ships.
+Leonxlnx/taste-skill	Agent skills that give coding agents taste: art direction, reference images and a browser check instead of generic AI pages
+studyzy/imewlconverter	”深蓝词库转换“ 一款开源免费的输入法词库转换程序
+iDvel/rime-ice	Rime 配置：雾凇拼音 | 长期维护的简体词库
+rime/weasel	【小狼毫】Rime for Windows
+Open-Less/openless	Hold a key, speak, release — AI-polished text appears at your cursor in any app. Open-source voice input for macOS & Windows. (按住快捷键说话，松开即得润色后的文字)
+byoungd/up	人生进阶指南 韩先凯的人生进阶指南 AI时代中英双语终身学习指南：学习 、创业、财富、爱情、人生与AI
+jimuzhe/tiez-mobile	实现pc和手机的剪贴板内容快速同步和文件传输
+AnInsomniacy/rayburst	Redefining the open-source download manager
+KKKKhazix/khazix-skills	数字生命卡兹克开源的 AI Skills 合集 | Agent Skills: leader（帮你定义目标）, neat-freak 洁癖, hv-analysis, khazix-writer & more — Claude Code, Codex & 40+ agents
+LearnPrompt/ai-news-radar	24h AI/tech news radar with GitHub Actions, live web UI, and Scout Skill for AI sources.
+jimuzhe/tiez-clipboard	TieZ 是一款基于 Tauri 的跨平台剪贴板管理器 / A cross-platform clipboard manager with history, tags, sync, privacy protection, and fast daily workflows.
+Imbad0202/academic-research-skills	Academic Research Skills for Claude Code: research → write → review → revise → finalize
+Egonex-AI/Understand-Anything	Graphs that teach > graphs that impress. Turn any code into an interactive knowledge graph you can explore, search, and ask questions about. Works with Claude Code, Codex, Cursor, Copilot, Gemini CLI, and more.
+heygen-com/hyperframes	Open-source AI video editor: edit your own footage, or create and remake any video with Claude Code, Codex or the free Studio app. Write HTML, render MP4. By HeyGen.
+esengine/DeepSeek-Reasonix	A reliable coding agent for complex software engineering tasks.
+kellyvv/OpenHer	Build AI that feels. Open-source persona engine — personality emerges from neural drives, not prompts. Inspired by Her.
+EverMind-AI/EverOS	One portable memory layer for every AI agent: local-first, Markdown-native, user-owned, and self-evolving across apps, tools, and workflows.
+multica-ai/andrej-karpathy-skills	A single CLAUDE.md file to improve Claude Code behavior, derived from Andrej Karpathy's observations on LLM coding pitfalls.
+HKUDS/CLI-Anything	"CLI-Anything: Making ALL Software Agent-Native" -- CLI-Hub: https://clianything.cc/
+CloakHQ/CloakBrowser	Stealth Chromium that passes every bot detection test. Drop-in Playwright replacement with source-level fingerprint patches. 50+ tests passed.
+colbymchenry/codegraph	Pre-indexed code knowledge graph, auto syncs on code changes, for Claude Code, Codex, Gemini, Cursor, OpenCode, AntiGravity, Kiro, CoPilot, and Hermes Agent — fewer tokens, fewer tool calls, 100% local
+perplexityai/bumblebee	Read-only developer endpoint scanner for on-disk package, extension, and developer-tool metadata, built to check exposure to known software supply-chain compromises.
+googleworkspace/cli	 Community CLI for Google Workspace APIs.
+owu/wsl-dashboard	A GUI manager for WSL featuring a modern UI — a lightweight, low‑memory, high‑performance dashboard to manage WSL instances.  Install, list, start, stop, unregister, and configure your WSL distros​ from one place.
+nesquena/hermes-webui	Hermes WebUI: The best way to use Hermes Agent from the web or from your phone!
+PleasePrompto/notebooklm-mcp	MCP server for NotebookLM - Let your AI agents (Claude Code, Codex) research documentation directly with grounded, citation-backed answers from Gemini. Persistent auth, library management, cross-client sharing. Zero hallucinations, just your knowledge base.
+farion1231/cc-switch	A cross-platform desktop All-in-One assistant for Claude Code, Codex, OpenCode,DeepSeek Harness and more. Only official website: ccswitch.io
+nexu-io/open-design	The 1st Collaborative AI Design Agent Workspace. Local-first and open source. Create motion, prototypes, websites, apps, dashboards, presentations, images, and videos with your team and AI agents. Share work, exchange feedback, and iterate together in one workspace.
+dlinbernard/webrtc-control	A multi-browser addon that enables you to have control over WebRTC and protects your IP address.
+composio-community/awesome-codex-skills	A curated list of practical Codex skills for automating workflows across the Codex CLI and API.
+mattpocock/skills	Skills for Real Engineers. Straight from my .agents directory.
+alchaincyf/huashu-design	Huashu Design 3.4 · 在 agent 里打一句话，拿回能交付的设计：网页 / App 原型 / App Store 宣传图 / 小红书图文 / 可编辑 PPTX / 动画 / 信息图 · 六个候选挑三个方向 · 92 种带样张的风格库 · 该是图的地方放真图 · HTML-native design skill for Claude Code, Codex, Cursor & any agent
+op7418/guizang-ppt-skill	AI-agent Skill for generating polished HTML slide decks: editorial magazine and Swiss layouts, image prompts, social covers, and a WebGL/low-power presentation runtime.
+cardisoft/cardinal	Fastest file searching tool for macOS
+teng-lin/notebooklm-py	Unofficial Python API and agentic skill for Google Gemini Notebook. Full programmatic access to Gemini Notebook's features—including capabilities the web UI doesn't expose—via Python, CLI, and AI agents like Claude Code, Codex, and OpenClaw.
+melody0709/zencrop	An independent reimplementation of PowerToys Crop And Lock, featuring Always On Top, rich screenshot annotation, long screenshot, multi-engine OCR, an OCR dashboard, and anywhere translate
+AmintaCCCP/GithubStarsManager	AI-powered GitHub stars manager with semantic search, auto-categorization, and release tracking
+xifangczy/cat-catch	猫抓 浏览器资源嗅探扩展 / cat-catch Browser Resource Sniffing Extension
+microsoft/markitdown	Python tool for converting files and office documents to Markdown.
+mengxi-ream/read-frog	🐸 Read Frog - Open-source AI language learning & flashcards, an Immersive Translate alternative | 🐸 陪读蛙 - 开源 AI 语言学习与闪词卡，沉浸式翻译替代
+NousResearch/hermes-agent	The agent that grows with you
+jgm/pandoc	Universal markup converter
+pbatard/rufus	The Reliable USB Formatting Utility
+M2Team/NanaZip	The 7-Zip derivative intended for the modern Windows experience
+BCUninstaller/Bulk-Crap-Uninstaller	Remove large amounts of unwanted applications quickly.
+GopeedLab/gopeed	  A fast, modern download manager for HTTP, BitTorrent, Magnet, HlS(m3u8), FTP and ed2k. Cross-platform, built with Golang and Flutter.
+d2phap/ImageGlass	🏞 A fast, open-source, modern image viewer for 90+ formats – including WEBP, GIF, SVG, AVIF, JXL, HEIC and more – built for smooth browsing across Windows, macOS, and Linux.
+gkd-kit/gkd	基于无障碍，高级选择器，订阅规则的自定义屏幕点击安卓应用 | An Android APP with custom screen tapping based on Accessibility, Advanced Selectors, and Subscription Rules
+bitwarden/clients	Bitwarden client apps (web, browser extension, desktop, and cli).
+localsend/localsend	An open-source cross-platform alternative to AirDrop
+obsproject/obs-studio	OBS Studio - Free and open source software for live streaming and screen recording
+rustdesk/rustdesk	An open-source remote desktop application designed for self-hosting, as an alternative to TeamViewer.
+upscayl/upscayl	🆙 Upscayl - #1 Free and Open Source AI Image Upscaler for Linux, MacOS and Windows.
+openclaw/openclaw	The AI that really does things. Any OS. Any Platform. The lobster way. 🦞 
+liyupi/ai-guide	程序员鱼皮的 AI 资源大全 + Vibe Coding 零基础教程，分享 OpenClaw 保姆级教程、大模型玩法（DeepSeek / GPT / Gemini / Claude / GLM）、最新 AI 资讯、Prompt 提示词大全、AI 知识百科（Agent Skills / RAG / MCP / A2A）、AI 编程教程（Harness Engineering）、AI 工具用法（Cursor / Claude Code / TRAE / Codex / Copilot）、AI 开发框架教程（Spring AI / LangChain）、AI 产品变现指南，帮你快速掌握 AI 技术，走在时代前沿。本项目为开源文档 aiguide，已升级为鱼皮 AI 导航网站
+HaujetZhao/CapsWriter-Offline	PC 端语音输入工具，离线识别，高准确率、低延迟，支持热词、LLM润色。按住CapsLock或鼠标侧键X2说话，松开自动上屏。
+OpenWhispr/openwhispr	Voice-to-text dictation app with local (Nvidia Parakeet/Whisper) and cloud models (BYOK). Privacy-first and available cross-platform.
+ShareX/ShareX	ShareX is a free and open-source application that enables users to capture or record any area of their screen with a single keystroke. It also supports uploading images, text, and various file types to a wide range of destinations.
+QL-Win/QuickLook	Bring macOS “Quick Look” feature to Windows
+Bush2021/chrome_installer	Auto-updated Google Chrome offline installers for Windows (Stable/Beta/Dev/Canary, x86/x64/ARM64) with direct links and SHA-256, via GitHub Actions
+cjpais/Handy	A free, open source, and extensible speech-to-text application that works completely offline.
+JakubMelka/PDF4QT	PDF4QT is an open-source PDF toolkit for Windows and Linux, combining powerful desktop applications, command-line tools and a modern MIT-licensed C++/Qt PDF engine.
+maxiaobang7/ossnav	开源精选：探索免费优质的开源软件工具，尽享数字自由
+2dust/v2rayNG	A V2Ray client for Android, support Xray core and v2fly core
+MatsuriDayo/NekoBoxForAndroid	NekoBox for Android / sing-box / universal proxy toolchain for Android
+yonggekkk/sing-box-yg	Sing-box精装桶五合一协议VPS专用脚本：三大独家功能！自签/acme双证书切换、Argo固定临时双隧道（可共存）、Psiphon赛风VPN（30个国家）分流功能、本地IP订阅生成
+coreply/coreply	Finishes your sentences while typing in a messaging app.
+Gar-b-age/CookLikeHOC	🥢像老乡鸡🐔那样做饭。已添加2026年发布的《老乡鸡菜品溯源报告 2.0中新出现的菜品。主要部分于2024年完工，非老乡鸡官方仓库。文字来自《老乡鸡菜品溯源报告》，并做归纳、编辑与整理。CookLikeHOC.
+itwanger/toBeBetterJavaer	一份通俗易懂、风趣幽默的Java学习指南，内容涵盖Java基础、Java并发编程、Java虚拟机、Java企业级开发、Java面试等核心知识点。学Java，就认准二哥的Java进阶之路😄
+jianchang512/pyvideotrans	Translate the video from one language to another and embed dubbing & subtitles.
+google-gemini/gemini-cli	An open-source AI agent that brings the power of Gemini directly into your terminal.
+freeCodeCamp/freeCodeCamp	freeCodeCamp.org's open-source codebase and curriculum. Learn math, programming, and computer science for free.
+google-ai-edge/gallery	A gallery that showcases on-device ML/GenAI use cases and allows people to try and use models locally.
+nilbuild/developer-roadmap	Interactive roadmaps, guides and other educational content to help developers grow in their careers.
+darkmatter2048/WindowsCleaner	Windows Cleaner——专治C盘爆红及各种不服！
+yang991178/fluent-reader	Modern desktop RSS reader built with Electron, React, and Fluent UI
+aardio/Gif123	Record an area of your desktop to a GIF, easily copy and paste it wherever you want.
+aardio/ImTip	IᵐTⁱᵖ  桌面助手：超级热键 · AI 集成 · 输入跟踪，仅 907 KB
+clash-verge-rev/clash-verge-rev	A modern GUI client based on Tauri, designed to run in Windows, macOS and Linux for tailored proxy experience
+maotoumao/MusicFree	插件化、定制化、无广告的免费音乐播放器
+MetaCubeX/ClashMetaForAndroid	A rule-based tunnel for Android.
+massgravel/Microsoft-Activation-Scripts	Open-source Windows and Office activator featuring HWID, Ohook, TSforge, and Online KMS activation methods, along with advanced troubleshooting.
+graphif/project-graph	A node-based visual tool for organizing thoughts and notes in a non-linear way.

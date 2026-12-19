@@ -1,0 +1,56 @@
+全量测试与真实 `workerd`（wrangler 4.167.0）本地冒烟验证均已通过（仓库位于 `d297279`，工作区未做任何改动，所有临时启动的 `wrangler dev` 进程均已终止）。
+
+### 1. 全量测试与隐私检查
+- **`npm test`**：`tests 79` / `pass 79` / `fail 0`（`cancelled 0`, `skipped 0`, `todo 0`，耗时 `2050ms`）。
+- **`bash scripts/check-no-private.sh`**：`check-no-private: ok (150 files)`（退出码 `0`）。
+
+### 2. workerd 冒烟测试（复用 [smoke.js](file:///tmp/invitee-smoke/smoke.js) 与 [wrangler.jsonc](file:///tmp/invitee-smoke/wrangler.jsonc)）
+通过 `wrangler dev --local` 在 `127.0.0.1:18787` 启动冒烟 Worker（导入仓库 [worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js) 及 [invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js)，替换 `globalThis.fetch` 先执行真实 `new Request(input, init)` 校验参数再返回本地 mock），`GET /` 返回 HTTP `200`：
+
+#### 各步骤状态码与结果
+| 步骤 | 请求 | 状态码 | 关键结果 |
+| --- | --- | --- | --- |
+| 1 | `GET /admin/invitees` | **200** | 提取到 CSRF token（`hasCsrfToken: true`, 长度 `43`） |
+| 2 | `GET /admin/invitees/list` | **200** | `count: 2`（`admin@example.com` `isAdmin:true`, `existing@example.com`） |
+| 3 | `POST /admin/invitees/add` | **200** | `count: 3`（新增 `added@example.com`） |
+| 4 | `POST /admin/invitees/remove` | **200** | `count: 2`（删除 `added@example.com`） |
+
+#### 记录到的 `fetch` 参数（全部通过 workerd `new Request` 校验）
+| # | Method | URL | `init.redirect` | `req.redirect` | `init.cache` | `hasSignal` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `GET` | `https://team.example.com/cdn-cgi/access/certs` | `null` | `"follow"` | `null` | `false` |
+| 2 | `GET` | `https://api.cloudflare.com/client/v4/accounts/acc/access/policies/pol` | `"manual"` | `"manual"` | `"no-store"` | `true` |
+| 3 | `GET` | `https://api.cloudflare.com/client/v4/accounts/acc/access/policies/pol` | `"manual"` | `"manual"` | `"no-store"` | `true` |
+| 4 | `PUT` | `https://api.cloudflare.com/client/v4/accounts/acc/access/policies/pol` | `"manual"` | `"manual"` | `"no-store"` | `true` |
+| 5 | `GET` | `https://api.cloudflare.com/client/v4/accounts/acc/access/policies/pol` | `"manual"` | `"manual"` | `"no-store"` | `true` |
+| 6 | `PUT` | `https://api.cloudflare.com/client/v4/accounts/acc/access/policies/pol` | `"manual"` | `"manual"` | `"no-store"` | `true` |
+
+所有 5 次对 `api.cloudflare.com` 的调用均为 `redirect: "manual"`、`cache: "no-store"`、带 `AbortSignal`。
+
+#### 对照实验（`new Request(policyUrl, { method: "GET", redirect: "error" })`）
+- **结果**：`threw: true`
+- **异常**：`TypeError`: `Invalid redirect value, must be one of "follow" or "manual" ("error" won't be implemented since it does not make sense at the edge; use "manual" and check the response status code).`
+
+### 3. 仓库 [wrangler.jsonc](file:///workspace/tvshows-work/wt-invitees/wrangler.jsonc) 本地 `wrangler dev --local` 验证
+使用仓库默认配置（无本地 admin secret）在 `127.0.0.1:18788` 启动并测试：
+- `GET /` → **200**（`1865` bytes，Worker 与静态资产正常加载）
+- `GET /admin/invitees` → **503**，响应体 `{"error":"not_configured","message":"未配置"}`
+
+### 4. 所用命令与进程清理
+```bash
+git rev-parse --short HEAD && git status --short && npm test
+bash scripts/check-no-private.sh
+npx wrangler --version
+
+# 冒烟 Worker（日志 /tmp/invitee-smoke/dev.log，PID 913328，结束后 trap kill 清理）
+./node_modules/.bin/wrangler dev --local --config /tmp/invitee-smoke/wrangler.jsonc --ip 127.0.0.1 --port 18787 > /tmp/invitee-smoke/dev.log 2>&1 &
+curl -sS http://127.0.0.1:18787/
+
+# 仓库 wrangler.jsonc 本地验证（日志 /tmp/invitee-smoke/repo-dev.log，PID 913591，结束后 trap kill 清理）
+./node_modules/.bin/wrangler dev --local --ip 127.0.0.1 --port 18788 --persist-to /tmp/invitee-smoke/repo-persist > /tmp/invitee-smoke/repo-dev.log 2>&1 &
+curl -sS http://127.0.0.1:18788/
+curl -sS http://127.0.0.1:18788/admin/invitees
+```
+
+### 5. 遇到的问题
+- 无异常或阻塞；结束后已通过 `ps` 与 `git status` 确认无残留 `wrangler`/`workerd` 进程且仓库保持干净（`d297279`）。

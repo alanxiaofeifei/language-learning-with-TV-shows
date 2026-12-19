@@ -1,0 +1,139 @@
+==== start Sat Nov 28 02:35:20 +07 2026 pid 535461 ====
+02:35:20 clips2.done=22/82 cut/worker_procs=6
+02:36:20 clips2.done=23/82 cut/worker_procs=6
+02:37:20 clips2.done=23/82 cut/worker_procs=6
+02:38:20 clips2.done=25/82 cut/worker_procs=6
+02:39:20 clips2.done=26/82 cut/worker_procs=6
+02:40:20 clips2.done=27/82 cut/worker_procs=6
+02:41:20 clips2.done=28/82 cut/worker_procs=6
+02:42:20 clips2.done=28/82 cut/worker_procs=6
+02:43:20 clips2.done=30/82 cut/worker_procs=6
+02:44:20 clips2.done=31/82 cut/worker_procs=6
+02:45:20 clips2.done=32/82 cut/worker_procs=6
+02:46:20 clips2.done=33/82 cut/worker_procs=6
+02:47:20 clips2.done=33/82 cut/worker_procs=6
+02:48:20 clips2.done=34/82 cut/worker_procs=6
+02:49:20 clips2.done=35/82 cut/worker_procs=6
+02:50:20 clips2.done=37/82 cut/worker_procs=6
+02:51:20 clips2.done=37/82 cut/worker_procs=6
+02:52:21 clips2.done=38/82 cut/worker_procs=6
+02:53:21 clips2.done=39/82 cut/worker_procs=6
+02:54:21 clips2.done=40/82 cut/worker_procs=6
+02:55:21 clips2.done=41/82 cut/worker_procs=6
+02:56:21 clips2.done=41/82 cut/worker_procs=6
+02:57:21 clips2.done=43/82 cut/worker_procs=6
+02:58:21 clips2.done=44/82 cut/worker_procs=6
+02:59:21 clips2.done=45/82 cut/worker_procs=6
+03:00:21 clips2.done=46/82 cut/worker_procs=6
+03:01:21 clips2.done=47/82 cut/worker_procs=6
+03:02:21 clips2.done=47/82 cut/worker_procs=6
+03:03:21 clips2.done=49/82 cut/worker_procs=6
+03:04:21 clips2.done=50/82 cut/worker_procs=6
+03:05:21 clips2.done=51/82 cut/worker_procs=6
+03:06:21 clips2.done=52/82 cut/worker_procs=6
+03:07:21 clips2.done=53/82 cut/worker_procs=6
+03:08:21 clips2.done=55/82 cut/worker_procs=6
+03:09:21 clips2.done=55/82 cut/worker_procs=6
+==== start Sat Nov 28 03:22:03 +07 2026 pid 6325 ====
+03:22:03 clips2.done=55/82 cut/worker_procs=0
+workers idle with 55/82; calling resume.sh (starts clip_worker2 only if none running)
+srt 82 phrases 82 clips.done 82 audio 82
+03:23:11 clips2.done=57/82 cut/worker_procs=4
+03:24:11 clips2.done=58/82 cut/worker_procs=4
+03:25:11 clips2.done=59/82 cut/worker_procs=4
+03:26:11 clips2.done=61/82 cut/worker_procs=4
+03:27:11 clips2.done=63/82 cut/worker_procs=4
+03:28:11 clips2.done=65/82 cut/worker_procs=4
+03:29:11 clips2.done=66/82 cut/worker_procs=4
+03:30:11 clips2.done=69/82 cut/worker_procs=4
+03:31:11 clips2.done=71/82 cut/worker_procs=4
+03:32:11 clips2.done=72/82 cut/worker_procs=4
+03:33:11 clips2.done=73/82 cut/worker_procs=4
+03:34:11 clips2.done=75/82 cut/worker_procs=4
+03:35:11 clips2.done=77/82 cut/worker_procs=4
+03:36:11 clips2.done=79/82 cut/worker_procs=4
+03:37:11 clips2.done=81/82 cut/worker_procs=2
+03:38:11 clips2.done=82/82 cut/worker_procs=0
+pass-2 complete
+building site data with clips2.done=82
+{"parts": 82, "lines": 28900, "phrases": 1239, "clips": 419, "glmParts": []}
+build exit 0
+npm test
+
+> test
+> node --test
+
+✔ SRT supports BOM, CRLF, multiline cues, markup and fractional seconds (2.377443ms)
+✔ WebVTT ignores metadata blocks and removes only overlapping duplicate cues (0.384323ms)
+✔ YouTube transcripts accept inline and separate timecodes, wrapped lines and hours (0.651888ms)
+✔ unmarked pasted dialogue keeps separate lines and literal decoded text (0.289226ms)
+✔ invalid uploads and malformed timing produce actionable errors (0.741256ms)
+✔ good answers grow the interval; again resets to today (0.799482ms)
+✔ queue returns due cards and caps new cards (0.697486ms)
+✔ 12-week plan covers every part exactly once in 84 days (4.17513ms)
+✔ accepts a valid Access JWT and rejects wrong aud, expiry, issuer or signature (74.306109ms)
+✔ private paths without a token are 403 and never reach assets; public paths are served (28.134215ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 226.875068
+test exit 0
+deploying PREVIEW only
+npm warn exec The following package was not found and will be installed: wrangler@4.169.0
+npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+
+ ⛅️ wrangler 4.169.0
+────────────────────
+
+Cloudflare collects anonymous telemetry about your usage of Wrangler. Learn more at https://github.com/cloudflare/workers-sdk/tree/main/packages/wrangler/telemetry.md
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mIn a non-interactive environment, it's necessary to set a CLOUDFLARE_API_TOKEN environment variable for wrangler to work. Please go to https://developers.cloudflare.com/fundamentals/api/get-started/create-token/ for instructions on how to create an api token, and assign its value to CLOUDFLARE_API_TOKEN.[0m
+
+  
+  To continue without logging in, rerun this command with `--temporary`. Wrangler will use a temporary account and print a claim URL.
+
+
+🪵  Logs were written to "/home/box/.config/.wrangler/logs/wrangler-2026-11-27_20-38-24_823.log"
+wrangler exit 1
+verifying URLs
+public=200 private_final=302 location=https://alaninsights.cloudflareaccess.com/cdn-cgi/access/login/tv-preview.alanzhu.dev?kid=ea7514ed7acbb7c96fd553b233f34427c3149169da680e96a5cde650e579465f&meta=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6IjZiYzc1NDZlMjk2YTNiMDc0NDZiN2Q0MjE0MjM5ZDM5YTAxNjRiZmQ4NTc0MzQ4MDRiN2UxNWYxMDBlZTY4MWIifQ.eyJ0eXBlIjoibWV0YSIsImF1ZCI6ImVhNzUxNGVkN2FjYmI3Yzk2ZmQ1NTNiMjMzZjM0NDI3YzMxNDkxNjlkYTY4MGU5NmE1Y2RlNjUwZTU3OTQ2NWYiLCJob3N0bmFtZSI6InR2LXByZXZpZXcuYWxhbnpodS5kZXYiLCJyZWRpcmVjdF91cmwiOiIvcHJpdmF0ZS9kYXRhL2luZGV4Lmpzb24iLCJzZXJ2aWNlX3Rva2VuX3N0YXR1cyI6ZmFsc2UsImlzX3dhcnAiOmZhbHNlLCJpc19nYXRld2F5IjpmYWxzZSwiZXhwIjoxNzk1ODEyMjA1LCJuYmYiOjE3OTU4MTE5MDUsImlhdCI6MTc5NTgxMTkwNSwiYXV0aF9zdGF0dXMiOiJOT05FIiwibXRsc19hdXRoIjp7ImNlcnRfaXNzdWVyX2RuIjoiIiwiY2VydF9zZXJpYWwiOiIiLCJjZXJ0X2lzc3Vlcl9za2kiOiIiLCJjZXJ0X3ByZXNlbnRlZCI6ZmFsc2UsImNvbW1vbl9uYW1lIjoiIiwiYXV0aF9zdGF0dXMiOiJOT05FIn0sInJlYWxfY291bnRyeSI6IlZOIiwiYXBwX3Nlc3Npb25faGFzaCI6IjUyZDhkNDc4Nzk1MWVkNDU1NGY1ZjUxYWM2NWU0MjMzZDEzZmQwZmQ1ZDdjYmFmOTEyN2ZkZDNlZjIzN2I0Y2IifQ.Zb0bwFdjx8ZDp8tjnjaZHIu6SQsRMVJF7p6OsDpfL1b7vxd5kDA5nEdLBcM8ylDAwCaNXP16BzmGVrFTkd3m-xEAC4w0mRQMeznf6PPiJcfFvNEDN4khOvDdqw1uz4iG0cRga1IF8Bnxm2u3Gocf-PkTu67vvFnFRRxa3W7bKfl1T9OXezn4t4Y0hrk_2vLyYfnYi51CLdZ33NKJ3ToaJAGBpdRiZWy1xsA29BiWheGDscqNz-egole9O_TPD4GdatTv14vEBpM72kF29lDLF96sG7SSyORxmi_X9oycuE_wD3WFfC00QO55Yltdbu6jKZBXp1W4HHzLM5XxITL9mw&redirect_url=%2Fprivate%2Fdata%2Findex.json
+{
+  "finishedAt_UTC7": "2026-11-28T03:38:25+07:00",
+  "clips2Done": 82,
+  "stats": {
+    "parts": 82,
+    "lines": 28900,
+    "phrases": 1239,
+    "clips": 419,
+    "glmParts": []
+  },
+  "usage": {
+    "calls": 1368,
+    "providers": [
+      "deepseek"
+    ],
+    "models": [
+      "deepseek-chat"
+    ],
+    "prompt_cache_hit_tokens": 343168,
+    "prompt_cache_miss_tokens": 2936834,
+    "completion_tokens": 1351639,
+    "est_usd_flash_offpeak": 1.2525,
+    "est_usd_flash_peak": 2.5051,
+    "pricing_note": "Official DeepSeek V4.1 Flash 2026 rates; deepseek-chat is a legacy alias billed at Flash. usage.jsonl has no timestamps; generation around 17:00 UTC Fri 2026-11-27 is off-peak."
+  },
+  "sampleSrt": "private/srt/VeNhaDiCon_P01_08B-aPzkLAg.srt",
+  "sampleClip": "private/audio/P66/p66-09.mp3",
+  "privateSrtCount": 82,
+  "privateClipCount": 419,
+  "preview": {
+    "url": "https://tv-preview.alanzhu.dev/",
+    "publicHttp": "200",
+    "privateAnonymousLocation": "https://alaninsights.cloudflareaccess.com/cdn-cgi/access/login/tv-preview.alanzhu.dev?kid=ea7514ed7acbb7c96fd553b233f34427c3149169da680e96a5cde650e579465f&meta=eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6IjZiYzc1NDZlMjk2YTNiMDc0NDZiN2Q0MjE0MjM5ZDM5YTAxNjRiZmQ4NTc0MzQ4MDRiN2UxNWYxMDBlZTY4MWIifQ.eyJ0eXBlIjoibWV0YSIsImF1ZCI6ImVhNzUxNGVkN2FjYmI3Yzk2ZmQ1NTNiMjMzZjM0NDI3YzMxNDkxNjlkYTY4MGU5NmE1Y2RlNjUwZTU3OTQ2NWYiLCJob3N0bmFtZSI6InR2LXByZXZpZXcuYWxhbnpodS5kZXYiLCJyZWRpcmVjdF91cmwiOiIvcHJpdmF0ZS9kYXRhL2luZGV4Lmpzb24iLCJzZXJ2aWNlX3Rva2VuX3N0YXR1cyI6ZmFsc2UsImlzX3dhcnAiOmZhbHNlLCJpc19nYXRld2F5IjpmYWxzZSwiZXhwIjoxNzk1ODEyMjA1LCJuYmYiOjE3OTU4MTE5MDUsImlhdCI6MTc5NTgxMTkwNSwiYXV0aF9zdGF0dXMiOiJOT05FIiwibXRsc19hdXRoIjp7ImNlcnRfaXNzdWVyX2RuIjoiIiwiY2VydF9zZXJpYWwiOiIiLCJjZXJ0X2lzc3Vlcl9za2kiOiIiLCJjZXJ0X3ByZXNlbnRlZCI6ZmFsc2UsImNvbW1vbl9uYW1lIjoiIiwiYXV0aF9zdGF0dXMiOiJOT05FIn0sInJlYWxfY291bnRyeSI6IlZOIiwiYXBwX3Nlc3Npb25faGFzaCI6IjUyZDhkNDc4Nzk1MWVkNDU1NGY1ZjUxYWM2NWU0MjMzZDEzZmQwZmQ1ZDdjYmFmOTEyN2ZkZDNlZjIzN2I0Y2IifQ.Zb0bwFdjx8ZDp8tjnjaZHIu6SQsRMVJF7p6OsDpfL1b7vxd5kDA5nEdLBcM8ylDAwCaNXP16BzmGVrFTkd3m-xEAC4w0mRQMeznf6PPiJcfFvNEDN4khOvDdqw1uz4iG0cRga1IF8Bnxm2u3Gocf-PkTu67vvFnFRRxa3W7bKfl1T9OXezn4t4Y0hrk_2vLyYfnYi51CLdZ33NKJ3ToaJAGBpdRiZWy1xsA29BiWheGDscqNz-egole9O_TPD4GdatTv14vEBpM72kF29lDLF96sG7SSyORxmi_X9oycuE_wD3WFfC00QO55Yltdbu6jKZBXp1W4HHzLM5XxITL9mw&redirect_url=%2Fprivate%2Fdata%2Findex.json"
+  }
+}
+==== end Sat Nov 28 03:38:25 +07 2026 ====

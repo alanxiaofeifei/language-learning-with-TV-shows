@@ -1,0 +1,124 @@
+
+ ⛅️ wrangler 4.167.0 (update available 4.169.0)
+───────────────────────────────────────────────
+🌀 Building list of assets...
+✨ Read 1965 files from the assets directory /workspace/language-learning-with-TV-shows/site
+🌀 Starting asset upload...
+🌀 Found 195 new or modified static assets to upload. Proceeding with upload...
++ /shows/lupin/episodes.json
++ /shows/seinfeld/episodes.json
++ /lib/catalog.js
++ /lib/show-curriculum.js
++ /private/shows/seinfeld/srt/Seinfeld_S02E03.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E11.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E09.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E10.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S01E05.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S01E03.en-vi.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E06.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S01E04.en-zh.srt
++ /private/shows/lupin/srt/Lupin_S01E05.fr-zh.srt
++ /private/shows/lupin/srt/Lupin_S01E02.fr-zh.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E06.en-zh.srt
++ /private/shows/lupin/srt/Lupin_S01E01.fr-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S01E04.en-vi.srt
++ /private/shows/lupin/srt/Lupin_S01E03.fr-zh.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E06.en-vi.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E07.en-zh.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E03.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E10.en-zh.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E05.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E14.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E13.en-zh.srt
++ /private/shows/seinfeld/eps/S02E12.json
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E03.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E09.en-zh.srt
++ /private/shows/seinfeld/eps/S02E08.json
++ /private/shows/seinfeld/eps/S01E03.json
++ /private/shows/seinfeld/eps/S02E11.json
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E01.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E04.en-vi.srt
++ /private/shows/seinfeld/eps/S02E07.json
++ /private/shows/lupin/index.json
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E05.en-zh.srt
++ /private/shows/seinfeld/eps/S02E10.json
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E08.en-vi.srt
++ /private/shows/seinfeld/eps/S01E05.json
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E03.en-vi.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E19.en-zh.srt
++ /private/shows/nigeru-wa-haji/srt/Nigeru_S01E04.ja-zh.srt
++ /private/shows/seinfeld/eps/S02E04.json
++ /private/shows/seinfeld/eps/S02E06.json
++ /private/shows/nigeru-wa-haji/srt/Nigeru_S01E10.ja-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E15.en-vi.srt
++ /private/shows/lupin/eps/S01E05.json
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E17.en-vi.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E20.en-vi.srt
++ /private/shows/nigeru-wa-haji/srt/Nigeru_S01E01.ja-zh.srt
++ /private/shows/nigeru-wa-haji/eps/S01E07.json
++ /private/shows/silicon-valley/eps/S01E02.json
++ /private/shows/silicon-valley/eps/S01E08.json
++ /private/shows/desperate-housewives/eps/S01E22.json
++ /private/shows/silicon-valley/eps/S01E01.json
++ /private/shows/nigeru-wa-haji/eps/S01E09.json
++ /private/shows/desperate-housewives/eps/S01E12.json
++ /private/shows/nigeru-wa-haji/eps/S01E06.json
++ /private/shows/desperate-housewives/eps/S01E09.json
++ /private/shows/desperate-housewives/eps/S01E15.json
++ /private/shows/desperate-housewives/eps/S01E05.json
++ /private/shows/desperate-housewives/eps/S01E20.json
++ /private/shows/nigeru-wa-haji/eps/S01E04.json
++ /private/shows/nigeru-wa-haji/eps/S01E10.json
++ /private/shows/nigeru-wa-haji/eps/S01E01.json
++ /shows/nigeru-wa-haji/episodes.json
++ /shows/desperate-housewives/episodes.json
++ /lib/i18n.js
++ /multi.js
++ /private/shows/seinfeld/srt/Seinfeld_S02E12.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S01E03.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E03.en-vi.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E05.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E02.en-zh.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E11.en-vi.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E07.en-vi.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E09.en-vi.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E10.en-vi.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E05.en-vi.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E02.en-vi.srt
++ /private/shows/seinfeld/srt/Seinfeld_S02E06.en-vi.srt
++ /private/shows/lupin/srt/Lupin_S01E05.fr-vi.srt
++ /private/shows/lupin/srt/Lupin_S01E02.fr-vi.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E04.en-zh.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E02.en-zh.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E08.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E22.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E04.en-zh.srt
++ /private/shows/seinfeld/eps/S02E03.json
++ /private/shows/silicon-valley/srt/SiliconValley_S01E04.en-vi.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E21.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E12.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E08.en-zh.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E02.en-vi.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E07.en-vi.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E10.en-vi.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E02.en-zh.srt
++ /private/shows/silicon-valley/srt/SiliconValley_S01E01.en-vi.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E15.en-zh.srt
++ /private/shows/desperate-housewives/srt/DesperateHousewives_S01E14.en-vi.srt
+   (truncating changed assets log, set `WRANGLER_LOG=debug` environment variable to see full diff)
+Uploaded 65 of 195 assets
+Uploaded 130 of 195 assets
+Uploaded 195 of 195 assets
+✨ Success! Uploaded 195 files (1593 already uploaded) (1.68 sec)
+
+Total Upload: 5.86 KiB / gzip: 2.20 KiB
+Your Worker has access to the following bindings:
+Binding                                                                  Resource                  
+env.ASSETS                                                               Assets                    
+env.ACCESS_TEAM_DOMAIN ("https://alaninsights.cloudflareaccess...")      Environment Variable      
+env.ACCESS_AUD ("ea7514ed7acbb7c96fd553b233f34427c3149...")              Environment Variable      
+
+Uploaded language-learning-with-tv-shows-preview (4.86 sec)
+Deployed language-learning-with-tv-shows-preview triggers (1.42 sec)
+  tv-preview.alanzhu.dev (custom domain)
+Current Version ID: 93b705fe-d67f-46e8-b1d5-a1070bf28d27

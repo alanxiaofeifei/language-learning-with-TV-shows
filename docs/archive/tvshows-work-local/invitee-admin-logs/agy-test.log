@@ -1,0 +1,25 @@
+已为受邀人管理入口编写并运行测试，新增文件为 [admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js)，未修改 `src/`、配置或文档。
+
+### 新增测试清单（共 12 条）
+
+| # | 测试用例 | 对应需求 |
+|---|---|---|
+| 1 | `admin auth: rejects missing JWT, private AUD, non-admin email, missing email, bad signature, wrong issuer, and expired JWT with 403 and no CF calls` | `/admin/*` 鉴权（无 JWT、`/private` AUD、非管理员邮箱、缺邮箱、错误签名/iss、过期均 403 且不调用 Cloudflare） |
+| 2 | `admin auth: matches ADMIN_EMAIL case-insensitively with whitespace trimmed, via header or CF_Authorization cookie` | JWT 邮箱与 `ADMIN_EMAIL` 不区分大小写、去空格比对；支持 Header 和 `CF_Authorization` Cookie |
+| 3 | `admin config: missing/blank required vars or ADMIN_ACCESS_AUD === ACCESS_AUD returns 503 without calling Cloudflare` | 任一必填配置缺失/空白或 `ADMIN_ACCESS_AUD == ACCESS_AUD` → 503 且不调用 Cloudflare |
+| 4 | `GET /admin/invitees/list returns only include email rules with isAdmin flag and count` | `GET /admin/invitees/list`（含 `HEAD`）返回 `{invitees:[{email,isAdmin}],count}`，仅统计 `include` 中的 email 规则（忽略非 email 规则及 `require`/`exclude`） |
+| 5 | `POST /admin/invitees/add: GET then PUT to policy URL, preserves rules & writable fields, omits read-only & null fields, returns updated list` | 合法添加：先 GET 后 PUT 到策略 URL、带 Bearer token、保留原规则顺序（含非 email 规则）及可写字段、剔除只读和 `null` 字段、校验页面 HTML 内嵌 CSRF token 并返回新列表 |
+| 6 | `POST /admin/invitees/add: invalid email -> 400 (no API), duplicate -> 409 (no PUT), 50-email cap -> 409 (49->50 allowed)` | 添加校验：非法邮箱 400 且不调 API；重复 409 且不 PUT；49→50 允许、50 条上限 409 且不 PUT |
+| 7 | `POST /admin/invitees/remove: confirm mismatch -> 400, admin -> 409, not found -> 404, last email -> 409, valid remove -> PUT without target` | 删除校验与执行：confirm 不一致 400、删管理员 409、不存在 404、删后不剩 email 规则 409、正常删除 PUT 剔除目标并保留其它规则与可写字段 |
+| 8 | `CSRF protection: missing/cross-origin Origin, non-JSON Content-Type, missing/wrong/other-JWT X-CSRF-Token -> 403 without calling API` | `/add` 与 `/remove` 的 CSRF 校验：缺 Origin、跨站/异协议/异端口 Origin、非 `application/json`、缺/错/其他 JWT 派生的 `X-CSRF-Token` → 403 且不调 API |
+| 9 | `Cloudflare API failures (GET and PUT): non-2xx, success:false, malformed structure, network throw, and timeout -> 502 with no token or email leak` | GET/PUT 非 2xx、`success:false`、非 JSON/结构异常、网络抛错、超时（含 `AbortSignal.timeout` 实际中止）→ 502，且响应体不含 token 与任何邮箱 |
+| 10 | `admin HTML page CSP/headers, unknown admin paths (404), and unsupported HTTP methods (405)` | 管理响应安全头（`Cache-Control`、`X-Robots-Tag`、`X-Frame-Options`、`X-Content-Type-Options`、`Referrer-Policy`）、HTML 含独立 nonce 的 CSP、未知路径 404、不支持的方法 405 及 `Allow` 头 |
+| 11 | `regression: /private/* rejects admin-AUD JWT and accepts private-AUD JWT; public paths remain accessible` | 回归与隔离：`/private/*` 拒绝管理 AUD 的 JWT、正常放行私有 AUD 的 JWT，公开路径不受影响 |
+| 12 | `invitees helpers: listInvitees, applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor` | `src/invitees.js` 纯函数单元测试（不可变性、字段保留/过滤、CSRF token 确定性与格式） |
+
+### 运行结果
+
+- **`npm test` 汇总**：`tests 78` / `pass 78` / `fail 0`（含原 66 条测试与新增 12 条测试，全部通过）
+- **`bash scripts/check-no-private.sh` 输出**：`check-no-private: ok (150 files)`
+- **Commit SHA**：`7e79040107eda8684dfcce5e50cab66079ac1fdd`（`feat/invitee-admin`，仅提交 `tests/admin-invitees.test.js`）
+- **发现的代码缺陷**：无（所有需求断言均通过，实现与文档及需求一致）。

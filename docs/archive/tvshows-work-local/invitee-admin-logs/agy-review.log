@@ -1,0 +1,71 @@
+已完成对分支 `feat/invitee-admin` 相对 `fdeb82a`（commit `17be0a7`）的只读审查，并执行了 `npm test`（66/66 通过）与 `bash scripts/check-no-private.sh`（149 文件通过，无真实邮箱或私有文件泄漏）。
+
+整体设计扎实：鉴权 fail-closed、`/private` 与 `/admin` 的 AUD 隔离、CSRF 三重校验（Origin + JSON + 绑定 JWT 的 token）、严格的 nonce CSP、无 `innerHTML`、错误响应脱敏、以及 `/private/*` 与公开路径无回归均落实到位。但存在以下需要修改的问题：
+
+---
+
+### Blocker
+
+无。
+
+---
+
+### Major
+
+1. **缺少自动化测试覆盖，且遗留未使用的测试钩子与死代码**
+   - **位置**：[tests/worker.test.js](file:///workspace/tvshows-work/wt-invitees/tests/worker.test.js)（未更新、无新增测试文件）；[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L5)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L3-L7)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L74)
+   - **问题**：本次新增了约 260 行高权限管理代码（[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L95-L163)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js)、[src/invitees-page.js](file:///workspace/tvshows-work/wt-invitees/src/invitees-page.js)），但未添加任何单元测试或集成测试。同时 [src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L5) 重新导出了 6 个辅助函数、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L3-L7) 定义了全仓未调用的 `maskEmail`、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L74) 在生产代码中留有 `env.__fetch ?? fetch` 注入钩子，均无测试消费。
+   - **为何有害**：该入口持有可修改账户级 Access 策略的写凭据，且 `PUT` 为整条策略替换。缺少回归测试意味着后续改动若引入鉴权绕过、`/private` JWT 误放行、CSRF 退化、或 `require`（Google 登录要求）/非 email `include` 规则丢失，均无法在 `npm test` 中被发现。
+   - **具体修改建议**：
+     - 新增 `tests/invitees.test.js`（或扩展 [tests/worker.test.js](file:///workspace/tvshows-work/wt-invitees/tests/worker.test.js)），至少覆盖：
+       1. 缺任一管理配置或 preview 环境返回 `503`（fail-closed）；
+       2. 无 JWT、过期/错签 JWT、持有 `/private` AUD 的 JWT、持有 `/admin` AUD 但非 `ADMIN_EMAIL` 的 JWT 均返回 `403`；
+       3. `POST` 缺/错 `Origin`、非 `application/json`、`X-CSRF-Token` 缺失/不匹配/使用其他 JWT 生成时均返回 `403`；
+       4. `applyAdd`/`applyRemove`：非法邮箱 `400`、重复 `409`、超过 50 条 `409`、删除 `confirm` 不一致 `400`、删除管理员 `409`、不存在 `404`、删除最后一条邮箱 `409`；
+       5. `buildPolicyUpdate` 与端到端 `POST`：完整保留 `require`、`exclude`、`session_duration` 及 `include` 中非 email 规则并剔除只读字段（如 `id`/`created_at`/`app_count`）；
+       6. Cloudflare API 异常（非 2xx、`success: false`、`decision !== "allow"`、异常规则结构、网络异常）返回 `502` 且响应体不泄露 token 或邮箱；
+       7. 安全响应头（含 HTML 的 nonce CSP）、方法限制 `405` + `Allow`、未知路径 `404`、`HEAD` 空响应体。
+     - 删除未使用的 `maskEmail`（若后续增加审计日志再引入），测试沿用 [tests/worker.test.js](file:///workspace/tvshows-work/wt-invitees/tests/worker.test.js#L84) 替换 `globalThis.fetch` 的模式，移除生产代码中的 `env.__fetch` 钩子。
+
+---
+
+### Minor
+
+2. **`buildPolicyUpdate` 透传 `null` 字段可能导致 Cloudflare PUT 校验失败（400 → 502）**
+   - **位置**：[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L53-L66)
+   - **问题**：`buildPolicyUpdate` 通过 `Object.hasOwn(policy, field)` 复制所有可写字段，注释明确包含 `null` 值。若 Cloudflare `GET` 返回的策略对象中存在值为 `null` 的可选字段（如 `approval_groups`、`purpose_justification_prompt`、`mfa_config`、`connection_rules`），将其以 `null` 原样发回 `PUT` 可能触发 Cloudflare API schema 校验失败（400），经 `requestPolicy` 统一转为 `502`，导致所有增删不可用。
+   - **为何有害**：线上写入会持续失败，且因 502 错误已脱敏，排查定位成本较高；而 Access 策略中布尔开关用 `false`、空列表用 `[]`，无需用 `null` 保留配置。
+   - **具体修改建议**：将第 63 行改为 `if (policy[field] != null) update[field] = policy[field];`（同步更新第 53 行注释），保留 `false`、`""`、`[]` 等有效假值，跳过 `null`/`undefined`。
+
+3. **部署文档未提醒为 `/admin` Access 应用开启 Cookie Path Attribute，存在与 `/private` 会话互覆风险**
+   - **位置**：[docs/INVITEE-ADMIN.md](file:///workspace/tvshows-work/wt-invitees/docs/INVITEE-ADMIN.md#L15)
+   - **问题**：`tv.alanzhu.dev/private` 与 `tv.alanzhu.dev/admin` 同域不同路径。Cloudflare Access 默认将 `CF_Authorization` Cookie 设为域名级（`Path=/`）。若未在 `/admin` 应用中启用 **Cookie Path Attribute**（将 Cookie 限定到 `/admin`），登录 `/admin` 会用 1 小时管理 JWT 覆盖 `/private` 会话；反之在主站访问 `/private` 重新登录后会覆盖 `/admin` 的 Cookie，导致已打开的管理页提交操作时被 Access 重定向并被前端 `redirect: "error"` 拦截报错。
+   - **为何有害**：站长在同一浏览器同时使用主站和管理页时会互相踢出，影响正常使用体验。
+   - **具体修改建议**：在 [docs/INVITEE-ADMIN.md](file:///workspace/tvshows-work/wt-invitees/docs/INVITEE-ADMIN.md#L15) 步骤 1 中补充：在 Access 应用的 Cookie 设置中开启 **Path attribute**，使 `/admin` 会话 Cookie 仅作用于 `/admin` 路径。
+
+4. **管理响应缺少 `X-Content-Type-Options: nosniff`，且配置值未 `trim()` / 未防呆校验 `ADMIN_ACCESS_AUD !== ACCESS_AUD`**
+   - **位置**：[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L95-L97)、[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L109-L114)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L75-L77)
+   - **问题**：
+     1. `adminHeaders` 未包含 `X-Content-Type-Options: nosniff`。
+     2. 第 110 行以 `v.trim()` 校验 6 个配置非空，但后续调用 `verifyAccess` 和 `requestPolicy` 仍使用未 `trim()` 的原值；若 secret 或 var 混入首尾空白/换行，会导致 AUD 校验失败或 `Authorization` 请求头非法抛错（502）。
+     3. 未检查 `ADMIN_ACCESS_AUD` 与 `ACCESS_AUD` 不同，若配置误填为同一 AUD，虽然还有 `ADMIN_EMAIL` 兜底，但会悄无声息地失去独立 Access 应用边界。
+   - **具体修改建议**：在 `adminHeaders` 中添加 `"X-Content-Type-Options": "nosniff"`；统一对配置项 `.trim()` 后再传入 `verifyAccess` 和 `requestPolicy`；在 `configured` 检查中增加 `adminAud !== env.ACCESS_AUD?.trim()`。
+
+---
+
+### Nit
+
+5. **POST 无状态参数校验发生在 Cloudflare API GET 之后，且上游 `fetch` 未设超时**
+   - **位置**：[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L140-L149)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L78)
+   - **问题**：`POST /admin/invitees/add` 或 `/remove` 在检查 `typeof body?.email === "string"` 后即发起 `requestPolicy(env)`，之后才在 `applyAdd`/`applyRemove` 里校验邮箱格式、`confirm` 一致性与禁止删除管理员；非法参数会多消耗一次上游 GET，且在上游故障时本应返回 `400`/`409` 却会变成 `502`。另外上游 `fetch` 未配置超时（如 `AbortSignal.timeout(10_000)`）。
+   - **具体修改建议**：将无状态输入校验提前到 `requestPolicy(env)` 之前；可按需在 `requestPolicy` 的 `options` 中增加 `signal: AbortSignal.timeout(10_000)`。
+
+---
+
+### 核对通过项（无问题）
+- **唯一名单来源**：仅通过 Cloudflare Access 可复用策略 API 实时读写，无本地/KV 副本；`include` 中非 email 规则与顺序均完整保留。
+- **鉴权与防回归**：`/private/*` 与公开路径逻辑未改动；`wrangler.jsonc` 保持 `workers_dev: false`、`preview_urls: false`，预览环境无管理绑定且继承 `run_worker_first`，命中 `/admin*` 返回 `503`。
+- **安全与隐私**：无完整邮箱或 token 日志输出；仓库中无真实邮箱或密钥；token 最小权限说明（`Account › Access: Apps and Policies › Edit` 限定本账户）及回滚步骤准确可执行。
+
+### 结论
+**request-changes**（请先补齐管理端自动化测试、清理未使用的导出/钩子，并处理 `buildPolicyUpdate` 的 `null` 透传、Cookie Path Attribute 文档说明及安全头/配置 `trim` 细节）。

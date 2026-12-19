@@ -1,0 +1,1354 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0
+--------
+workdir: /workspace/tvshows-work/wt-invitees
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2289c-39b1-73a3-95dc-602cbcf7d91d
+--------
+user
+# 委派：按审查意见修复（feat/invitee-admin，HEAD 17be0a7）
+
+## 任务目标
+在当前 worktree 修复独立审查提出的以下问题（审查原文：/workspace/tvshows-work/invitee-admin-logs/agy-review.log）。不要写新测试文件（测试由另一工具负责）。
+
+1. 移除生产代码里的测试注入钩子 `env.__fetch`：`requestPolicy` 直接用全局 `fetch`（测试会替换 `globalThis.fetch`）。删除未使用的 `maskEmail`（及 worker.js 中对它的再导出）；其它纯函数导出保留（测试要用）。
+2. `buildPolicyUpdate`：跳过值为 `null`/`undefined` 的字段，保留 `false`、`""`、`[]`、`0` 等；同步改注释。
+3. `docs/INVITEE-ADMIN.md` 部署步骤：为 `/admin` Access 应用开启 Cookie 的 **Path attribute**（使 `CF_Authorization` 仅作用于 `/admin`，避免与 `/private` 会话互相覆盖）；说明若不开启会出现的现象。
+4. 管理响应加 `X-Content-Type-Options: nosniff`；所有管理配置（ADMIN_ACCESS_AUD、ADMIN_EMAIL、CF_ACCOUNT_ID、TV_POLICY_ID、CF_ACCESS_API_TOKEN、ACCESS_TEAM_DOMAIN）统一 trim 后再使用；若 `ADMIN_ACCESS_AUD` 与 `ACCESS_AUD`（trim 后）相同，视为配置错误 → 503 fail closed。
+5. POST 的无状态校验（邮箱格式/长度、remove 的 confirm 一致、禁止删管理员）提前到调用 Cloudflare GET 之前；依赖名单的校验（重复、不存在、上限、最后一个）仍在 GET 之后。上游 `fetch` 加 `signal: AbortSignal.timeout(10_000)`，超时按 API 失败处理（502）。
+
+## 允许 / 禁止
+- 允许：修改本 worktree 文件，运行 `npm test`、`bash scripts/check-no-private.sh`、/tmp 下临时自测。
+- 禁止：git commit/push（Git 元数据在沙箱外，编排者负责提交）、部署、联网、真实 Cloudflare 调用、改其它目录；文件中不得出现真实邮箱（仅 `@example.com`）或任何 token。现有 66 个测试必须通过。
+
+## 返回
+改动清单（文件:要点）、`npm test` 与 check-no-private 结果、未处理项及理由。
+codex
+我会先核对审查日志、管理路由和现有测试，再修改当前 worktree，并在离线环境验证。涉及 Worker 的改动会参考本地 Workers 最佳实践技能。
+exec
+/bin/bash -lc 'cat /home/box/.codex/plugins/cache/openai-curated-remote/app-6a99ceead2c481919fb44845267235c4/1.0.4/skills/workers-best-practices/SKILL.md' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+---
+name: workers-best-practices
+description: Cloudflare Workers best practices for production applications. Use when writing, reviewing, or configuring Workers.
+---
+
+Your knowledge of Cloudflare Workers APIs, types, and configuration may be outdated. **Prefer retrieval over pre-training** when writing or reviewing Workers code.
+
+Use the project's installed versions, generated types, and Wrangler compatibility settings as the baseline for existing code. Retrieve relevant Cloudflare documentation to verify API, configuration, runtime behavior, and limit claims.
+
+## References
+
+Read the sections relevant to the task:
+
+| Reference | When to use it |
+|-----------|----------------|
+| [Configuration and observability](references/configuration.md) | Compatibility dates, bindings, generated types, secrets, logs, and traces |
+| [Runtime patterns](references/runtime-patterns.md) | Streaming, promise lifetime, request state, service calls, security, and runtime tests |
+| [Platform API checks](references/platform-apis.md) | Handler signatures, platform classes, binding access, and serialization |
+
+For missing evidence, consult [Workers best practices](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/index.md) or find the affected product in the [Cloudflare docs directory](https://developers.cloudflare.com/directory/index.md). Use the installed Wrangler schema for config fields. A newer type package does not supersede the project's configured target.
+
+## Keep Compatibility Dates Current
+
+Use today's date for new Workers. Encourage periodic updates for existing Workers, reviewing compatibility changes and running relevant tests. Assess existing behavior against its configured date and flags; see [compatibility guidance](references/configuration.md#keep-compatibility_date-current).
+
+## Enable Observability
+
+Enable [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/index.md) and [Traces](https://developers.cloudflare.com/workers/observability/traces/index.md) when creating or preparing a Worker for production. Set `observability.enabled` and `observability.traces.enabled` to `true`; the top-level setting alone does not enable traces. Use structured JSON logging and configure sampling for the workload. During reviews, flag missing logs or traces. See the [configuration example](references/configuration.md#enable-workers-logs-and-traces).
+
+## Place Compute Near Regional Databases
+
+For Workers that make multiple sequential queries to one regional database, configure explicit placement matching the database's provider and region before deployment. Ask for missing location information, preserve existing placement choices, and verify handler eligibility and deployed request duration. See [database placement](references/configuration.md#place-compute-near-regional-databases).
+
+## Anti-Patterns to Flag
+
+| Anti-pattern | Consequence and preferred pattern |
+|-------------|-----------------------------------|
+| `await response.text()` or similar buffering on unbounded data | Can exhaust Worker memory; [stream large or unbounded bodies](references/runtime-patterns.md#stream-request-and-response-bodies). |
+| Hardcoded secrets in source or config | Leaks credentials through version control; use Wrangler secrets. |
+| `Math.random()` for security-sensitive tokens or IDs | Predictable values; use `crypto.randomUUID()` or `crypto.getRandomValues()`. |
+| Async work started without awaiting, returning, or attaching it to `ctx.waitUntil()` | Work can be dropped and errors missed; tie it to the request or background-work lifetime. |
+| Module-level mutable request state | Leaks data across requests and can cause I/O ownership errors; pass request state explicitly. |
+| Cloudflare REST API calls for operations available through Worker bindings | Adds network and authentication overhead; use the available binding. |
+| `ctx.passThroughOnException()` used as general error handling | Can conceal Worker failures by forwarding to the origin; use explicit error handling and structured error responses. |
+| Hand-written `Env` that duplicates Wrangler bindings | Can drift from configuration; generate binding types with `wrangler types`. |
+| Direct string comparison of secret values | Can expose timing differences; use the [Web Crypto comparison pattern](references/runtime-patterns.md#use-web-crypto-for-secure-token-generation). |
+| Destructuring `ctx` methods, such as `const { waitUntil } = ctx` | Loses the receiver; call `ctx.waitUntil(...)`. |
+| `any` on `Env` or handler parameters | Hides binding and handler contract errors; use the project's generated and platform types. |
+| `as unknown as T` to force a platform type match | Hides incompatibilities; fix the underlying contract. |
+| `implements` used in place of extending a platform base class | Does not inherit runtime behavior, `this.ctx`, or `this.env`; use the appropriate base class. |
+| Unbound `env.X` in a platform class method | Bindings are available through `this.env.X`; see [binding access patterns](references/platform-apis.md#binding-access--the-most-common-error). |
+| Applying one serialization rule across Queues, Workflow steps, storage, and WebSockets | Can reject valid payloads or accept unsupported ones; check the [specific API and encoding](references/platform-apis.md#serialization-boundaries). |
+
+## Validation
+
+Use the project's existing checks for affected Workers behavior: type-check binding or handler contract changes, and run relevant runtime tests for behavior changes. Preserve required repository checks; a narrow edit does not require a full Workers audit.
+
+## Scope
+
+This skill covers Workers-specific best practices and code review. For related topics:
+
+- **Durable Objects**: load the `durable-objects` skill
+- **Workflows**: see [Rules of Workflows](https://developers.cloudflare.com/workflows/build/rules-of-workflows/index.md)
+- **CLI commands**: load the `cf-cli` skill, or the `wrangler` skill in a project with a Wrangler configuration file
+
+## Skill feedback
+
+If the user reports that this skill gave incorrect or outdated guidance, or is missing information, read [references/skill-feedback.md](references/skill-feedback.md).
+
+exec
+/bin/bash -lc 'cat docs/INVITEE-ADMIN.md' in /workspace/tvshows-work/wt-invitees
+exec
+/bin/bash -lc 'git status --short --branch && git rev-parse --short HEAD' in /workspace/tvshows-work/wt-invitees
+exec
+/bin/bash -lc 'tail -80 /workspace/tvshows-work/invitee-admin-logs/agy-review.log' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+# 受邀人管理
+
+Alan 登录生产站的 `/admin/invitees` 后，可以查看、添加和删除有权访问 `/private` 的邮箱。生产和预览的私有应用都使用 Cloudflare Access 可复用策略 **TV study: Alan + Linh via Google**。这条策略的 `include` 邮箱规则是唯一名单，一次修改会同时影响两个应用。Worker 每次从 Cloudflare 读取名单。`USER_PREFS` 只用于显示偏好。
+
+## 身份与写入
+
+管理页位于独立的 `/admin` 路径，由仅允许 Alan 使用 Google 登录的 Access 应用保护。Worker 在每个管理请求上校验 JWT 的签名、签发者、有效期和管理应用的 AUD，再将其中的邮箱与 `ADMIN_EMAIL` 比对。预览环境缺少管理配置，Worker 返回 503。
+
+页面通过 `GET /admin/invitees/list` 读取名单。添加和删除会先弹窗显示目标邮箱，确认后向 `/admin/invitees/add` 或 `/admin/invitees/remove` 提交 JSON。Worker 校验同源 Origin、JSON 类型和绑定当前 JWT 的 CSRF 请求头。删除还须提交相同的确认邮箱。管理员和最后一个邮箱均受保护，新增后最多可有 50 条邮箱规则。
+
+每次写入先 GET 最新策略，调整邮箱规则，再 PUT 整条策略。其余规则保持原有顺序，其他可写字段沿用 GET 的值。页面展示 Cloudflare 返回的结果。请一次完成一项改动，同时从多个标签页或 Cloudflare 控制台编辑可能造成相互覆盖。若出现 502，先刷新核对名单，再决定是否重试。
+
+## 生产部署清单
+
+1. 在 Cloudflare Zero Trust 的 Access 应用中创建自托管应用 **TV study invitee admin**，域名和路径为 `tv.alanzhu.dev/admin`，覆盖其子路径。会话时长建议设为 1 小时。
+2. 为该应用创建独立的 Allow 策略。Include 只填 Alan 的邮箱，Require 指定 Google 登录方式。确认该应用只关联这条管理员策略。
+3. 将新应用的 Application Audience (AUD) 填入 `wrangler.jsonc` 生产 vars 的 `ADMIN_ACCESS_AUD`。核对 `CF_ACCOUNT_ID` 和 `TV_POLICY_ID` 指向共享的私有内容策略。保留预览环境的配置。
+4. 创建 Cloudflare API token，权限选 **Account › Access: Apps and Policies › Edit**，账户资源只选本账户。可设置到期日并安排轮换。将 token 保存在 1Password。
+5. 在生产 Worker 上分别运行以下命令，在交互提示中输入值。避免把值写进命令、日志或仓库。
+
+   ```sh
+   npx wrangler secret put CF_ACCESS_API_TOKEN
+   npx wrangler secret put ADMIN_EMAIL
+   ```
+
+6. 确认已获生产部署授权。在带有完整私有数据的发布目录按仓库流程运行 `python3 pipeline/build_site_data.py WORKDIR`（替换为实际工作目录），确认 `site/private/` 中待上传的私有数据、样例 SRT 和音频已就绪，再运行 `npx wrangler deploy`。
+
+## 验证清单
+
+- 匿名访问生产首页应为 200。匿名访问 `/private/data/index.json` 应以 302 跳转到 `alaninsights.cloudflareaccess.com`。匿名打开管理页或其列表接口应进入管理应用的 Access 登录流程。
+- 用普通受邀人的 Google 账户确认可访问私有内容，但无法打开管理页或读取列表。用 Alan 的账户登录管理应用，核对名单和「你（管理员）」标识。
+- 经 Alan 授权，用他控制的测试邮箱添加一条记录。刷新页面，再对照 Cloudflare 策略确认邮箱出现、Google 登录要求和其他规则保留。确认重复添加返回 409。删除同一测试邮箱并刷新核对。
+- 管理响应均应带 `Cache-Control: no-store`、`X-Robots-Tag: noindex`、`X-Frame-Options: DENY` 和 `Referrer-Policy: no-referrer`。管理页还应带使用 nonce 的 CSP。在有效管理会话中，缺少 CSRF 请求头的写请求应返回 403。预览的管理路径应返回 503。
+
+## Token 权限与回滚
+
+Cloudflare 的这项写权限可以修改所选账户内的所有 Access 应用和策略，无法限定到单条策略。运行时凭据只存放在生产 Worker secret 中。代码只向配置中固定的账户和策略 ID 发送 GET 或 PUT。按到期日轮换 token，更新 Worker secret 后再撤销旧 token。若怀疑泄露，应在 Cloudflare 立即撤销 token。
+
+要停用入口，可删除生产 secret（例如 `npx wrangler secret delete CF_ACCESS_API_TOKEN`），使管理路由返回 503，或回滚到添加管理入口前的 Worker 版本。保留 Access 应用。名单始终保存在 Cloudflare，回滚 Worker 不会撤销已完成的名单变更，如需恢复名单，由 Alan 核对并单独处理。
+
+ succeeded in 0ms:
+## feat/invitee-admin...origin/main [ahead 1]
+17be0a7
+
+ succeeded in 0ms:
+已完成对分支 `feat/invitee-admin` 相对 `fdeb82a`（commit `17be0a7`）的只读审查，并执行了 `npm test`（66/66 通过）与 `bash scripts/check-no-private.sh`（149 文件通过，无真实邮箱或私有文件泄漏）。
+
+整体设计扎实：鉴权 fail-closed、`/private` 与 `/admin` 的 AUD 隔离、CSRF 三重校验（Origin + JSON + 绑定 JWT 的 token）、严格的 nonce CSP、无 `innerHTML`、错误响应脱敏、以及 `/private/*` 与公开路径无回归均落实到位。但存在以下需要修改的问题：
+
+---
+
+### Blocker
+
+无。
+
+---
+
+### Major
+
+1. **缺少自动化测试覆盖，且遗留未使用的测试钩子与死代码**
+   - **位置**：[tests/worker.test.js](file:///workspace/tvshows-work/wt-invitees/tests/worker.test.js)（未更新、无新增测试文件）；[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L5)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L3-L7)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L74)
+   - **问题**：本次新增了约 260 行高权限管理代码（[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L95-L163)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js)、[src/invitees-page.js](file:///workspace/tvshows-work/wt-invitees/src/invitees-page.js)），但未添加任何单元测试或集成测试。同时 [src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L5) 重新导出了 6 个辅助函数、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L3-L7) 定义了全仓未调用的 `maskEmail`、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L74) 在生产代码中留有 `env.__fetch ?? fetch` 注入钩子，均无测试消费。
+   - **为何有害**：该入口持有可修改账户级 Access 策略的写凭据，且 `PUT` 为整条策略替换。缺少回归测试意味着后续改动若引入鉴权绕过、`/private` JWT 误放行、CSRF 退化、或 `require`（Google 登录要求）/非 email `include` 规则丢失，均无法在 `npm test` 中被发现。
+   - **具体修改建议**：
+     - 新增 `tests/invitees.test.js`（或扩展 [tests/worker.test.js](file:///workspace/tvshows-work/wt-invitees/tests/worker.test.js)），至少覆盖：
+       1. 缺任一管理配置或 preview 环境返回 `503`（fail-closed）；
+       2. 无 JWT、过期/错签 JWT、持有 `/private` AUD 的 JWT、持有 `/admin` AUD 但非 `ADMIN_EMAIL` 的 JWT 均返回 `403`；
+       3. `POST` 缺/错 `Origin`、非 `application/json`、`X-CSRF-Token` 缺失/不匹配/使用其他 JWT 生成时均返回 `403`；
+       4. `applyAdd`/`applyRemove`：非法邮箱 `400`、重复 `409`、超过 50 条 `409`、删除 `confirm` 不一致 `400`、删除管理员 `409`、不存在 `404`、删除最后一条邮箱 `409`；
+       5. `buildPolicyUpdate` 与端到端 `POST`：完整保留 `require`、`exclude`、`session_duration` 及 `include` 中非 email 规则并剔除只读字段（如 `id`/`created_at`/`app_count`）；
+       6. Cloudflare API 异常（非 2xx、`success: false`、`decision !== "allow"`、异常规则结构、网络异常）返回 `502` 且响应体不泄露 token 或邮箱；
+       7. 安全响应头（含 HTML 的 nonce CSP）、方法限制 `405` + `Allow`、未知路径 `404`、`HEAD` 空响应体。
+     - 删除未使用的 `maskEmail`（若后续增加审计日志再引入），测试沿用 [tests/worker.test.js](file:///workspace/tvshows-work/wt-invitees/tests/worker.test.js#L84) 替换 `globalThis.fetch` 的模式，移除生产代码中的 `env.__fetch` 钩子。
+
+---
+
+### Minor
+
+2. **`buildPolicyUpdate` 透传 `null` 字段可能导致 Cloudflare PUT 校验失败（400 → 502）**
+   - **位置**：[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L53-L66)
+   - **问题**：`buildPolicyUpdate` 通过 `Object.hasOwn(policy, field)` 复制所有可写字段，注释明确包含 `null` 值。若 Cloudflare `GET` 返回的策略对象中存在值为 `null` 的可选字段（如 `approval_groups`、`purpose_justification_prompt`、`mfa_config`、`connection_rules`），将其以 `null` 原样发回 `PUT` 可能触发 Cloudflare API schema 校验失败（400），经 `requestPolicy` 统一转为 `502`，导致所有增删不可用。
+   - **为何有害**：线上写入会持续失败，且因 502 错误已脱敏，排查定位成本较高；而 Access 策略中布尔开关用 `false`、空列表用 `[]`，无需用 `null` 保留配置。
+   - **具体修改建议**：将第 63 行改为 `if (policy[field] != null) update[field] = policy[field];`（同步更新第 53 行注释），保留 `false`、`""`、`[]` 等有效假值，跳过 `null`/`undefined`。
+
+3. **部署文档未提醒为 `/admin` Access 应用开启 Cookie Path Attribute，存在与 `/private` 会话互覆风险**
+   - **位置**：[docs/INVITEE-ADMIN.md](file:///workspace/tvshows-work/wt-invitees/docs/INVITEE-ADMIN.md#L15)
+   - **问题**：`tv.alanzhu.dev/private` 与 `tv.alanzhu.dev/admin` 同域不同路径。Cloudflare Access 默认将 `CF_Authorization` Cookie 设为域名级（`Path=/`）。若未在 `/admin` 应用中启用 **Cookie Path Attribute**（将 Cookie 限定到 `/admin`），登录 `/admin` 会用 1 小时管理 JWT 覆盖 `/private` 会话；反之在主站访问 `/private` 重新登录后会覆盖 `/admin` 的 Cookie，导致已打开的管理页提交操作时被 Access 重定向并被前端 `redirect: "error"` 拦截报错。
+   - **为何有害**：站长在同一浏览器同时使用主站和管理页时会互相踢出，影响正常使用体验。
+   - **具体修改建议**：在 [docs/INVITEE-ADMIN.md](file:///workspace/tvshows-work/wt-invitees/docs/INVITEE-ADMIN.md#L15) 步骤 1 中补充：在 Access 应用的 Cookie 设置中开启 **Path attribute**，使 `/admin` 会话 Cookie 仅作用于 `/admin` 路径。
+
+4. **管理响应缺少 `X-Content-Type-Options: nosniff`，且配置值未 `trim()` / 未防呆校验 `ADMIN_ACCESS_AUD !== ACCESS_AUD`**
+   - **位置**：[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L95-L97)、[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L109-L114)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L75-L77)
+   - **问题**：
+     1. `adminHeaders` 未包含 `X-Content-Type-Options: nosniff`。
+     2. 第 110 行以 `v.trim()` 校验 6 个配置非空，但后续调用 `verifyAccess` 和 `requestPolicy` 仍使用未 `trim()` 的原值；若 secret 或 var 混入首尾空白/换行，会导致 AUD 校验失败或 `Authorization` 请求头非法抛错（502）。
+     3. 未检查 `ADMIN_ACCESS_AUD` 与 `ACCESS_AUD` 不同，若配置误填为同一 AUD，虽然还有 `ADMIN_EMAIL` 兜底，但会悄无声息地失去独立 Access 应用边界。
+   - **具体修改建议**：在 `adminHeaders` 中添加 `"X-Content-Type-Options": "nosniff"`；统一对配置项 `.trim()` 后再传入 `verifyAccess` 和 `requestPolicy`；在 `configured` 检查中增加 `adminAud !== env.ACCESS_AUD?.trim()`。
+
+---
+
+### Nit
+
+5. **POST 无状态参数校验发生在 Cloudflare API GET 之后，且上游 `fetch` 未设超时**
+   - **位置**：[src/worker.js](file:///workspace/tvshows-work/wt-invitees/src/worker.js#L140-L149)、[src/invitees.js](file:///workspace/tvshows-work/wt-invitees/src/invitees.js#L78)
+   - **问题**：`POST /admin/invitees/add` 或 `/remove` 在检查 `typeof body?.email === "string"` 后即发起 `requestPolicy(env)`，之后才在 `applyAdd`/`applyRemove` 里校验邮箱格式、`confirm` 一致性与禁止删除管理员；非法参数会多消耗一次上游 GET，且在上游故障时本应返回 `400`/`409` 却会变成 `502`。另外上游 `fetch` 未配置超时（如 `AbortSignal.timeout(10_000)`）。
+   - **具体修改建议**：将无状态输入校验提前到 `requestPolicy(env)` 之前；可按需在 `requestPolicy` 的 `options` 中增加 `signal: AbortSignal.timeout(10_000)`。
+
+---
+
+### 核对通过项（无问题）
+- **唯一名单来源**：仅通过 Cloudflare Access 可复用策略 API 实时读写，无本地/KV 副本；`include` 中非 email 规则与顺序均完整保留。
+- **鉴权与防回归**：`/private/*` 与公开路径逻辑未改动；`wrangler.jsonc` 保持 `workers_dev: false`、`preview_urls: false`，预览环境无管理绑定且继承 `run_worker_first`，命中 `/admin*` 返回 `503`。
+- **安全与隐私**：无完整邮箱或 token 日志输出；仓库中无真实邮箱或密钥；token 最小权限说明（`Account › Access: Apps and Policies › Edit` 限定本账户）及回滚步骤准确可执行。
+
+### 结论
+**request-changes**（请先补齐管理端自动化测试、清理未使用的导出/钩子，并处理 `buildPolicyUpdate` 的 `null` 透传、Cookie Path Attribute 文档说明及安全头/配置 `trim` 细节）。
+
+exec
+/bin/bash -lc "rg -n 'maskEmail|__fetch|requestPolicy|buildPolicyUpdate|ADMIN_ACCESS_AUD|handleAdmin' src tests" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+src/worker.js:3:import { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, InviteeError, listInvitees, normalizeEmail, requestPolicy } from "./invitees.js";
+src/worker.js:5:export { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, maskEmail, normalizeEmail } from "./invitees.js";
+src/worker.js:108:async function handleAdmin(request, env, url) {
+src/worker.js:109:  const configured = [env.ACCESS_TEAM_DOMAIN, env.ADMIN_ACCESS_AUD, env.ADMIN_EMAIL, env.CF_ACCOUNT_ID,
+src/worker.js:114:  const payload = await verifyAccess(token, { team: env.ACCESS_TEAM_DOMAIN, aud: env.ADMIN_ACCESS_AUD }).catch(() => null);
+src/worker.js:144:    let policy = await requestPolicy(env);
+src/worker.js:148:      policy = await requestPolicy(env, buildPolicyUpdate(policy, include));
+src/worker.js:161:      const res = await handleAdmin(request, env, url);
+src/invitees.js:3:export function maskEmail(email) {
+src/invitees.js:60:export function buildPolicyUpdate(policy, include) {
+src/invitees.js:74:export async function requestPolicy(env, update, fetchImpl = env.__fetch ?? fetch) {
+
+exec
+/bin/bash -lc 'cat src/invitees.js' in /workspace/tvshows-work/wt-invitees
+exec
+/bin/bash -lc 'cat /home/box/.codex/plugins/cache/openai-curated-remote/app-6a99ceead2c481919fb44845267235c4/1.0.4/skills/workers-best-practices/references/runtime-patterns.md' in /workspace/tvshows-work/wt-invitees
+exec
+/bin/bash -lc 'cat package.json && cat tests/worker.test.js' in /workspace/tvshows-work/wt-invitees
+exec
+/bin/bash -lc 'cat src/worker.js' in /workspace/tvshows-work/wt-invitees
+ succeeded in 40ms:
+{
+  "name": "language-learning-with-tv-shows",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "preview": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.167.0"
+  }
+}
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { verifyAccessJwt, verifyAccess, prefsFor, DEFAULT_PREFS, keys, resetJwksCache } from '../src/worker.js';
+
+const team = 'https://team.cloudflareaccess.com', aud = 'aud123';
+const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+
+// header overrides the JOSE header (e.g. drop kid); jwkKid overrides the kid on the published JWK.
+async function signed(payload, kid = 'k1', { header, jwkKid } = {}) {
+  const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const head = enc(header || { alg: 'RS256', kid }), body = enc(payload);
+  const sig = Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', privateKey, new TextEncoder().encode(head + '.' + body))).toString('base64url');
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', publicKey)) };
+  if (jwkKid !== null) jwk.kid = jwkKid === undefined ? kid : jwkKid;
+  return { token: `${head}.${body}.${sig}`, jwk, fetchKeys: async () => [jwk] };
+}
+
+test('accepts a valid Access JWT and rejects wrong aud, expiry, issuer or signature', async () => {
+  const now = 1_000_000;
+  const good = await signed({ aud: [aud], iss: team, exp: now + 60 });
+  assert.equal(await verifyAccessJwt(good.token, { team, aud, now, fetchKeys: good.fetchKeys }), true);
+  assert.equal(await verifyAccessJwt(good.token, { team, aud: 'other', now, fetchKeys: good.fetchKeys }), false);
+  assert.equal(await verifyAccessJwt(good.token, { team, aud, now: now + 120, fetchKeys: good.fetchKeys }), false);
+  assert.equal(await verifyAccessJwt(good.token, { team: 'https://evil', aud, now, fetchKeys: good.fetchKeys }), false);
+  const other = await signed({ aud: [aud], iss: team, exp: now + 60 });
+  assert.equal(await verifyAccessJwt(good.token, { team, aud, now, fetchKeys: other.fetchKeys }), false);
+  assert.equal(await verifyAccessJwt('', { team, aud, now }), false);
+});
+
+test('private paths without a token are 403 and never reach assets; public paths are served', async () => {
+  let served = 0;
+  const env = { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud, ASSETS: { fetch: async () => { served++; return new Response('ok'); } } };
+  const r = await worker.fetch(new Request('https://tv.example/private/data/index.json'), env);
+  assert.equal(r.status, 403); assert.equal(served, 0);
+  const pub = await worker.fetch(new Request('https://tv.example/'), env);
+  assert.equal(pub.status, 200); assert.equal(served, 1);
+});
+
+test('verifyAccess returns the payload only for a valid token', async () => {
+  const now = 1_000_000;
+  const good = await signed({ aud: [aud], iss: team, exp: now + 60, email: 'alan@example.test' });
+  const payload = await verifyAccess(good.token, { team, aud, now, fetchKeys: good.fetchKeys });
+  assert.equal(payload.email, 'alan@example.test');
+  assert.equal(await verifyAccess(good.token, { team, aud: 'nope', now, fetchKeys: good.fetchKeys }), null);
+  assert.equal(await verifyAccess('a.b', { team, aud, now }), null);
+});
+
+test('prefsFor maps lowercase emails, ignores junk and defaults unknown users', () => {
+  const map = JSON.stringify({
+    'linh@example.test': { visibleLangs: ['zh', 'en', 'BAD!', 7], hideLangs: [], uiLang: 'vi', explainLang: 'vi', name: 'Linh' },
+    'Mixed@Example.Test': { uiLang: 'xx', name: 'who@example.test' },
+  });
+  assert.deepEqual(prefsFor('LINH@example.test', map), { visibleLangs: ['zh', 'en'], hideLangs: [], uiLang: 'vi', explainLang: 'vi', name: 'Linh' });
+  assert.deepEqual(prefsFor('mixed@example.test', map), DEFAULT_PREFS);
+  assert.deepEqual(prefsFor('stranger@example.test', map), DEFAULT_PREFS);
+  assert.deepEqual(prefsFor(undefined, map), DEFAULT_PREFS);
+  assert.deepEqual(prefsFor('linh@example.test', 'not json'), DEFAULT_PREFS);
+  assert.deepEqual(prefsFor('linh@example.test', { 'linh@example.test': { uiLang: 'vi' } }).uiLang, 'vi');
+  assert.equal(DEFAULT_PREFS.visibleLangs, null);
+  assert.deepEqual(DEFAULT_PREFS.hideLangs, ['vi']);
+  assert.deepEqual(prefsFor('alan@example.test', {
+    'alan@example.test': { hideLangs: ['vi', 'eng', 'BAD', 7, 'x', 'long'] },
+  }).hideLangs, ['vi', 'eng']);
+});
+
+async function meEnv(prefs) {
+  const now = Math.floor(Date.now() / 1000);
+  const tokens = {};
+  let jwks = [];
+  for (const email of ['linh@example.test', 'alan@example.test', 'nobody@example.test']) {
+    const s = await signed({ aud: [aud], iss: team, exp: now + 600, email }, 'kid-' + email);
+    tokens[email] = s.token; jwks = jwks.concat(await s.fetchKeys());
+  }
+  let served = 0;
+  const env = { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud, USER_PREFS: prefs, ASSETS: { fetch: async () => { served++; return new Response('asset'); } } };
+  return { env, tokens, jwks, served: () => served };
+}
+
+test('GET /private/me.json returns prefs for the signed-in user, never the email', async () => {
+  const realFetch = globalThis.fetch;
+  const prefs = JSON.stringify({ 'linh@example.test': { visibleLangs: ['zh', 'en'], hideLangs: [], uiLang: 'vi', explainLang: 'vi', name: 'Linh' } });
+  const m = await meEnv(prefs);
+  // Stub the JWKS fetch the Worker makes to the Access team domain.
+  globalThis.fetch = async (u) => {
+    assert.equal(String(u), `${team}/cdn-cgi/access/certs`);
+    return new Response(JSON.stringify({ keys: m.jwks }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const call = (email) => worker.fetch(new Request('https://tv.example/private/me.json', { headers: email ? { 'Cf-Access-Jwt-Assertion': m.tokens[email] } : {} }), m.env);
+    const r = await call('linh@example.test');
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('Cache-Control'), 'no-store');
+    const text = await r.text();
+    assert.ok(!text.includes('@'), 'no email in body');
+    assert.deepEqual(JSON.parse(text), { visibleLangs: ['zh', 'en'], hideLangs: [], uiLang: 'vi', explainLang: 'vi', name: 'Linh' });
+
+    const unknown = await call('nobody@example.test');
+    const body = await unknown.text();
+    assert.ok(!body.includes('@'));
+    assert.deepEqual(JSON.parse(body), { visibleLangs: null, hideLangs: ['vi'], uiLang: 'zh', explainLang: 'zh', name: null });
+
+    const anon = await call(null);
+    assert.equal(anon.status, 403);
+    assert.equal(m.served(), 0, 'me.json never falls through to static assets');
+
+    const noPrefsEnv = { ...m.env, USER_PREFS: undefined };
+    const r2 = await worker.fetch(new Request('https://tv.example/private/me.json', { headers: { 'Cf-Access-Jwt-Assertion': m.tokens['alan@example.test'] } }), noPrefsEnv);
+    assert.deepEqual(await r2.json(), DEFAULT_PREFS);
+
+    const asset = await worker.fetch(new Request('https://tv.example/private/shows/friends/index.json', { headers: { Cookie: 'CF_Authorization=' + m.tokens['alan@example.test'] } }), m.env);
+    assert.equal(asset.status, 200); assert.equal(await asset.text(), 'asset');
+    assert.equal(asset.headers.get('Cache-Control'), 'private, max-age=3600');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('rejects missing/non-string kid and non-numeric exp/nbf even with a valid signature', async () => {
+  const now = 1_000_000;
+  const base = { aud: [aud], iss: team, exp: now + 60 };
+  // No kid in the header, and a published JWK that also lacks kid: undefined === undefined must not match.
+  const noKid = await signed(base, 'k1', { header: { alg: 'RS256' }, jwkKid: null });
+  assert.equal(await verifyAccess(noKid.token, { team, aud, now, fetchKeys: noKid.fetchKeys }), null);
+  const numKid = await signed(base, 'k1', { header: { alg: 'RS256', kid: 7 }, jwkKid: 7 });
+  assert.equal(await verifyAccess(numKid.token, { team, aud, now, fetchKeys: numKid.fetchKeys }), null);
+  const emptyKid = await signed(base, '', { header: { alg: 'RS256', kid: '' } });
+  assert.equal(await verifyAccess(emptyKid.token, { team, aud, now, fetchKeys: emptyKid.fetchKeys }), null);
+  const strExp = await signed({ ...base, exp: String(now + 60) });
+  assert.equal(await verifyAccess(strExp.token, { team, aud, now, fetchKeys: strExp.fetchKeys }), null);
+  const noExp = await signed({ aud: [aud], iss: team });
+  assert.equal(await verifyAccess(noExp.token, { team, aud, now, fetchKeys: noExp.fetchKeys }), null);
+  const strNbf = await signed({ ...base, nbf: String(now) });
+  assert.equal(await verifyAccess(strNbf.token, { team, aud, now, fetchKeys: strNbf.fetchKeys }), null);
+  const futureNbf = await signed({ ...base, nbf: now + 600 });
+  assert.equal(await verifyAccess(futureNbf.token, { team, aud, now, fetchKeys: futureNbf.fetchKeys }), null);
+  const okNbf = await signed({ ...base, nbf: now - 10 });
+  assert.ok(await verifyAccess(okNbf.token, { team, aud, now, fetchKeys: okNbf.fetchKeys }));
+  const hs = await signed(base, 'k1', { header: { alg: 'HS256', kid: 'k1' } });
+  assert.equal(await verifyAccess(hs.token, { team, aud, now, fetchKeys: hs.fetchKeys }), null);
+});
+
+test('unknown kid triggers one forced JWKS refresh (key rotation)', async () => {
+  const now = 1_000_000;
+  const rotated = await signed({ aud: [aud], iss: team, exp: now + 60 }, 'new-kid');
+  const old = await signed({ aud: [aud], iss: team, exp: now + 60 }, 'old-kid');
+  const calls = [];
+  const fetchKeys = async (_t, opts = {}) => { calls.push(!!opts.refresh); return opts.refresh ? [old.jwk, rotated.jwk] : [old.jwk]; };
+  assert.ok(await verifyAccess(rotated.token, { team, aud, now, fetchKeys }));
+  assert.deepEqual(calls, [false, true]);
+  calls.length = 0;
+  assert.ok(await verifyAccess(old.token, { team, aud, now, fetchKeys }));
+  assert.deepEqual(calls, [false], 'known kid: no refresh');
+});
+
+test('keys() caches for an hour, refetches on refresh only after a minute, and drops kid-less JWKs', async () => {
+  resetJwksCache();
+  let n = 0, list = [{ kid: 'a', kty: 'RSA' }, { kty: 'RSA' }];
+  const fetchImpl = async () => { n++; return new Response(JSON.stringify({ keys: list })); };
+  const t0 = 5_000_000;
+  assert.deepEqual((await keys(team, { now: t0, fetchImpl })).map((k) => k.kid), ['a']);
+  await keys(team, { now: t0 + 30_000, fetchImpl });
+  await keys(team, { now: t0 + 30_000, refresh: true, fetchImpl });
+  assert.equal(n, 1, 'refresh within 60 s reuses the cache');
+  list = [{ kid: 'a' }, { kid: 'b' }];
+  assert.deepEqual((await keys(team, { now: t0 + 61_000, refresh: true, fetchImpl })).map((k) => k.kid), ['a', 'b']);
+  assert.equal(n, 2);
+  await keys(team, { now: t0 + 61_000 + 3_500_000, fetchImpl });
+  assert.equal(n, 2, 'still within the 1 h TTL');
+  await keys(team, { now: t0 + 61_000 + 3_600_001, fetchImpl });
+  assert.equal(n, 3);
+  await keys('https://other.cloudflareaccess.com', { now: t0 + 61_000 + 3_600_002, fetchImpl });
+  assert.equal(n, 4, 'cache is per team domain');
+  resetJwksCache();
+});
+
+ succeeded in 23ms:
+// Static site + defence-in-depth for /private/*: Cloudflare Access protects the path at the edge,
+// and this Worker re-checks the Access JWT so private assets never leak through another hostname.
+import { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, InviteeError, listInvitees, normalizeEmail, requestPolicy } from "./invitees.js";
+import { inviteesPage } from "./invitees-page.js";
+export { applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor, maskEmail, normalizeEmail } from "./invitees.js";
+
+let jwksCache = { at: 0, team: "", keys: [] };
+const JWKS_TTL_MS = 3600_000;
+const JWKS_MIN_REFRESH_MS = 60_000; // an unknown kid forces a refetch, at most once a minute
+
+const b64urlToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+const decodeJson = (s) => JSON.parse(new TextDecoder().decode(b64urlToBytes(s)));
+
+// refresh=true (unknown kid, e.g. after an Access key rotation) refetches unless the cache is < 1 min old.
+export async function keys(team, { refresh = false, now = Date.now(), fetchImpl = fetch } = {}) {
+  const age = now - jwksCache.at;
+  const fresh = jwksCache.team === team && jwksCache.keys.length > 0;
+  if (fresh && age < (refresh ? JWKS_MIN_REFRESH_MS : JWKS_TTL_MS)) return jwksCache.keys;
+  const r = await fetchImpl(`${team}/cdn-cgi/access/certs`);
+  if (!r.ok) throw new Error("certs " + r.status);
+  const list = (await r.json()).keys;
+  jwksCache = { at: now, team, keys: Array.isArray(list) ? list.filter((k) => k && typeof k.kid === "string" && k.kid) : [] };
+  return jwksCache.keys;
+}
+
+export function resetJwksCache() { jwksCache = { at: 0, team: "", keys: [] }; }
+
+function tokenFrom(request) {
+  const h = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (h) return h;
+  const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)CF_Authorization=([^;]+)/);
+  return m ? m[1] : null;
+}
+
+// Returns the verified JWT payload, or null. Every check must pass: RS256, aud, iss, exp/nbf, signature.
+export async function verifyAccess(token, { team, aud, now = Date.now() / 1000, fetchKeys = keys }) {
+  if (!token || !team || !aud) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  let header, payload;
+  try { header = decodeJson(parts[0]); payload = decodeJson(parts[1]); } catch { return null; }
+  if (!header || typeof header !== "object" || !payload || typeof payload !== "object") return null;
+  if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid) return null;
+  const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  if (!auds.includes(aud) || payload.iss !== team) return null;
+  if (typeof payload.exp !== "number" || !(payload.exp > now)) return null;
+  if (payload.nbf != null && (typeof payload.nbf !== "number" || payload.nbf > now + 60)) return null;
+  const find = (list) => (Array.isArray(list) ? list : []).find((k) => k && typeof k.kid === "string" && k.kid === header.kid);
+  let jwk = find(await fetchKeys(team));
+  if (!jwk) jwk = find(await fetchKeys(team, { refresh: true }));
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlToBytes(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+  return ok === true ? payload : null;
+}
+
+// Boolean form kept for callers/tests that only need yes/no.
+export async function verifyAccessJwt(token, opts) {
+  return (await verifyAccess(token, opts)) !== null;
+}
+
+// Per-user display defaults from env USER_PREFS (JSON object or JSON string: lowercase email -> prefs).
+// Display only, NOT authorization: Access + the JWT check above decide who may read /private/*.
+// The response never contains the email.
+export const DEFAULT_PREFS = Object.freeze({ visibleLangs: null, hideLangs: Object.freeze(["vi"]), uiLang: "zh", explainLang: "zh", name: null });
+const UI_LANGS = ["zh", "vi"];
+
+function parsePrefsMap(raw) {
+  if (!raw) return {};
+  if (typeof raw === "object") return raw;
+  try { const m = JSON.parse(raw); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; } catch { return {}; }
+}
+
+export function prefsFor(email, rawMap) {
+  const out = { ...DEFAULT_PREFS };
+  if (typeof email !== "string" || !email) return out;
+  const map = parsePrefsMap(rawMap);
+  const want = email.trim().toLowerCase();
+  const key = Object.keys(map).find((k) => k.trim().toLowerCase() === want);
+  const p = key ? map[key] : null;
+  if (!p || typeof p !== "object") return out;
+  if (Array.isArray(p.hideLangs)) {
+    out.hideLangs = p.hideLangs.filter((x) => typeof x === "string" && /^[a-z]{2,3}$/.test(x));
+  }
+  if (Array.isArray(p.visibleLangs)) {
+    const list = p.visibleLangs.filter((x) => typeof x === "string" && /^[a-z]{2,3}$/.test(x));
+    out.visibleLangs = list.length ? list : null;
+  }
+  if (UI_LANGS.includes(p.uiLang)) out.uiLang = p.uiLang;
+  if (UI_LANGS.includes(p.explainLang)) out.explainLang = p.explainLang;
+  if (typeof p.name === "string" && p.name.trim() && !p.name.includes("@")) out.name = p.name.trim().slice(0, 40);
+  return out;
+}
+
+const adminHeaders = {
+  "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+};
+
+function adminJson(value, status = 200, headers = {}) {
+  return Response.json(value, { status, headers: { ...adminHeaders, ...headers } });
+}
+
+const adminMethods = new Map([
+  ["/admin/invitees", "GET, HEAD"], ["/admin/invitees/list", "GET, HEAD"],
+  ["/admin/invitees/add", "POST"], ["/admin/invitees/remove", "POST"],
+]);
+
+async function handleAdmin(request, env, url) {
+  const configured = [env.ACCESS_TEAM_DOMAIN, env.ADMIN_ACCESS_AUD, env.ADMIN_EMAIL, env.CF_ACCOUNT_ID,
+    env.TV_POLICY_ID, env.CF_ACCESS_API_TOKEN].every((v) => typeof v === "string" && v.trim());
+  if (!configured) return adminJson({ error: "not_configured", message: "未配置" }, 503);
+
+  const token = tokenFrom(request);
+  const payload = await verifyAccess(token, { team: env.ACCESS_TEAM_DOMAIN, aud: env.ADMIN_ACCESS_AUD }).catch(() => null);
+  if (normalizeEmail(payload?.email) !== normalizeEmail(env.ADMIN_EMAIL)) {
+    return adminJson({ error: "forbidden", message: "仅管理员可以访问。" }, 403);
+  }
+  const { method } = request;
+  if (method === "POST") {
+    const type = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+    if (type !== "application/json" || request.headers.get("Origin") !== url.origin
+        || request.headers.get("X-CSRF-Token") !== await csrfTokenFor(token)) {
+      return adminJson({ error: "forbidden", message: "请求验证失败，请刷新管理页。" }, 403);
+    }
+  }
+  const allowed = adminMethods.get(url.pathname);
+  if (!["GET", "HEAD", "POST"].includes(method) || (allowed && !allowed.split(", ").includes(method))) {
+    return adminJson({ error: "method_not_allowed" }, 405, { Allow: allowed ?? "GET, HEAD, POST" });
+  }
+  if (!allowed) return adminJson({ error: "not_found" }, 404);
+  if (url.pathname === "/admin/invitees") {
+    const nonce = crypto.randomUUID().replaceAll("-", "");
+    const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`;
+    return new Response(inviteesPage(nonce, await csrfTokenFor(token)), {
+      headers: { ...adminHeaders, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp },
+    });
+  }
+  try {
+    let body;
+    if (method === "POST") {
+      body = await request.json().catch(() => null);
+      if (typeof body?.email !== "string") throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");
+    }
+    let policy = await requestPolicy(env);
+    if (method === "POST") {
+      const include = url.pathname === "/admin/invitees/add" ? applyAdd(policy.include, body.email)
+        : applyRemove(policy.include, body.email, body.confirm, env.ADMIN_EMAIL);
+      policy = await requestPolicy(env, buildPolicyUpdate(policy, include));
+    }
+    return adminJson(listInvitees(policy.include, env.ADMIN_EMAIL));
+  } catch (err) {
+    if (err instanceof InviteeError) return adminJson({ error: err.code, message: err.message || undefined }, err.status);
+    return adminJson({ error: "internal_error" }, 500);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
+      const res = await handleAdmin(request, env, url);
+      return request.method === "HEAD" ? new Response(null, res) : res;
+    }
+    if (url.pathname.startsWith("/private/") || url.pathname === "/private") {
+      let payload = null;
+      try { payload = await verifyAccess(tokenFrom(request), { team: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD }); } catch { payload = null; }
+      if (!payload) return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
+      if (url.pathname === "/private/me.json") {
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405, headers: { "Cache-Control": "no-store" } });
+        return new Response(JSON.stringify(prefsFor(payload.email, env.USER_PREFS)), {
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+        });
+      }
+      const res = await env.ASSETS.fetch(request);
+      const out = new Response(res.body, res);
+      out.headers.set("Cache-Control", "private, max-age=3600");
+      out.headers.set("X-Robots-Tag", "noindex");
+      return out;
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
+
+ succeeded in 282ms:
+# Workers Runtime Patterns
+
+Consult the sections relevant to the affected behavior. Examples show preferred patterns and common mistakes; **Retrieve** links identify documentation to check when an API, behavior, or limit is uncertain. Doc paths are relative to `https://developers.cloudflare.com`.
+
+- [Request and response handling](#request--response-handling): streaming, memory use, and post-response work
+- [Architecture](#architecture): bindings, Queues, Workflows, and database connections
+- [Code patterns](#code-patterns): request state, promise lifetime, and platform limits
+- [Security](#security): Web Crypto and error handling
+- [Development and testing](#development--testing): tests in the Workers runtime
+
+## Request & Response Handling
+
+### Stream request and response bodies
+
+Workers have a 128 MB memory limit. Buffering entire bodies with `await response.text()` or `await request.arrayBuffer()` crashes on large payloads. Stream data through using `TransformStream` or pass `response.body` directly.
+
+**Check**: any `await response.text()`, `await response.json()`, or `await response.arrayBuffer()` on data that could be large or unbounded. Small, bounded payloads (known-size JSON, config files) are fine to buffer.
+
+Correct — stream through:
+```ts
+async fetch(request: Request, env: Env): Promise<Response> {
+  const response = await fetch("https://api.example.com/large-dataset");
+  return new Response(response.body, response);
+}
+```
+
+Correct — concatenate multiple streams:
+```ts
+async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const urls = ["https://api.example.com/part-1", "https://api.example.com/part-2"];
+  const { readable, writable } = new TransformStream();
+
+  // Track the pipeline promise — don't let it float
+  ctx.waitUntil((async () => {
+    for (const url of urls) {
+      const response = await fetch(url);
+      if (response.body) {
+        await response.body.pipeTo(writable, { preventClose: true });
+      }
+    }
+    await writable.close();
+  })());
+
+  return new Response(readable, {
+    headers: { "Content-Type": "application/octet-stream" },
+  });
+}
+```
+
+Anti-pattern:
+```ts
+// Buffers entire body — crashes on large payloads
+const response = await fetch("https://api.example.com/large-dataset");
+const text = await response.text();
+return new Response(text);
+```
+
+**Retrieve**: streaming APIs at `/workers/runtime-apis/streams/`.
+
+### Use Zod 4.5.0 or later
+
+**Check**: Workers using Zod for runtime validation depend on [Zod 4.5.0 or later](https://github.com/colinhacks/zod/releases/tag/v4.5.0); older versions retain substantially more heap per schema, so check the installed version when investigating high memory usage or OOMs.
+
+### Use waitUntil for work after the response
+
+`ctx.waitUntil()` performs background work (analytics, cache writes, webhooks) after the response is sent. Keeps response fast. 30-second time limit after response.
+
+**Check**: background work uses `ctx.waitUntil()`, not inline `await`. Do not destructure `ctx` — it loses the `this` binding and throws "Illegal invocation".
+
+```ts
+async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const data = await processRequest(request);
+
+  ctx.waitUntil(logToAnalytics(env, data));
+  ctx.waitUntil(updateCache(env, data));
+
+  return Response.json(data);
+}
+```
+
+Anti-pattern:
+```ts
+// Destructuring ctx loses the this binding
+const { waitUntil } = ctx;  // "Illegal invocation" at runtime
+waitUntil(somePromise);
+```
+
+---
+
+## Architecture
+
+### Use bindings for Cloudflare services, not REST APIs
+
+Bindings (KV, R2, D1, Queues, Workflows) are direct, in-process references — no network hop, no authentication, no extra latency. Using the Cloudflare REST API from a Worker wastes time and adds complexity.
+
+**Check**: no `fetch("https://api.cloudflare.com/client/v4/...")` calls for services available as bindings.
+
+```ts
+// Binding — direct, zero-cost
+const object = await env.MY_BUCKET.get("my-file");
+```
+
+Anti-pattern:
+```ts
+// REST API from inside a Worker — unnecessary overhead
+const response = await fetch(
+  "https://api.cloudflare.com/client/v4/accounts/.../r2/buckets/.../objects/my-file",
+  { headers: { Authorization: `Bearer ${env.CF_API_TOKEN}` } }
+);
+```
+
+### Use Queues and Workflows for async and background work
+
+Long-running, retriable, or non-urgent tasks should not block a request.
+
+- **Queues**: decouple producer from consumer. Fan-out, buffering/batching, simple single-step background jobs. At-least-once delivery.
+- **Workflows**: multi-step durable execution. Each step's return value is persisted; only failed steps retry. Can run for hours/days/weeks.
+- **Both together**: Queue buffers high-throughput entry, consumer creates Workflow instances for complex processing.
+
+**Check**: long-running work (email sends, webhooks, multi-step processes) is offloaded to Queues or Workflows, not done inline in the fetch handler.
+
+```ts
+async fetch(request: Request, env: Env): Promise<Response> {
+  const order = await request.json<{ id: string; type: string }>();
+
+  if (order.type === "simple") {
+    await env.ORDER_QUEUE.send({ orderId: order.id, action: "send-email" });
+  } else {
+    await env.FULFILLMENT_WORKFLOW.create({ params: { orderId: order.id } });
+  }
+
+  return Response.json({ status: "accepted" }, { status: 202 });
+}
+```
+
+**Retrieve**: `/queues/` and `/workflows/` for current APIs. For Workflow-specific rules, see [Rules of Workflows](https://developers.cloudflare.com/workflows/build/rules-of-workflows/index.md).
+
+### Use service bindings for Worker-to-Worker communication
+
+Service bindings are zero-cost, bypass the public internet, and support type-safe RPC. Do not call another Worker via its public URL.
+
+**Check**: Worker-to-Worker calls use `env.SERVICE_NAME.method()` (RPC) or `env.SERVICE_NAME.fetch()`, not `fetch("https://my-other-worker.example.com/...")`.
+
+```ts
+import { WorkerEntrypoint } from "cloudflare:workers";
+
+export class AuthService extends WorkerEntrypoint {
+  async verifyToken(token: string): Promise<{ userId: string; valid: boolean }> {
+    return { userId: "user-123", valid: true };
+  }
+}
+
+// Caller Worker
+const auth = await env.AUTH_SERVICE.verifyToken(token);
+```
+
+**Retrieve**: verify uncertain `WorkerEntrypoint` import paths or signatures against the project's target types, consulting current docs when runtime compatibility needs clarification.
+
+### Use Hyperdrive for external database connections
+
+Hyperdrive maintains a regional connection pool, eliminating per-request TCP + TLS + auth cost (often 300-500ms). Create a new `Client` per request — Hyperdrive manages the underlying pool. Requires `nodejs_compat`.
+
+**Check**: any `new Client()` or database connection that uses a direct connection string instead of `env.HYPERDRIVE.connectionString`.
+
+```jsonc
+{
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<YOUR_HYPERDRIVE_ID>" }]
+}
+```
+
+```ts
+import { Client } from "pg";
+
+async fetch(request: Request, env: Env): Promise<Response> {
+  const client = new Client({ connectionString: env.HYPERDRIVE.connectionString });
+  await client.connect();
+  const result = await client.query("SELECT id, name FROM users LIMIT 10");
+  return Response.json(result.rows);
+}
+```
+
+**Retrieve**: `/hyperdrive/` for current configuration and supported databases.
+
+For multiple sequential queries to one regional database, follow [database placement](./configuration.md#place-compute-near-regional-databases) before deployment. A Hyperdrive binding does not automatically place the Worker near its database.
+
+---
+
+## Code Patterns
+
+### Do not store request-scoped state in global scope
+
+Workers reuse isolates across requests. Module-level mutable variables cause cross-request data leaks, stale state, and "Cannot perform I/O on behalf of a different request" errors.
+
+**Check**: no mutable `let`/`var` at module scope that gets assigned inside a handler. Pass state through function arguments.
+
+```ts
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const userId = request.headers.get("X-User-Id");
+    const result = await handleRequest(userId, env);
+    return Response.json(result);
+  },
+} satisfies ExportedHandler<Env>;
+```
+
+Anti-pattern:
+```ts
+// Module-level mutable state — leaks between requests
+let currentUser: string | null = null;
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    currentUser = request.headers.get("X-User-Id");  // Visible to next request
+    // ...
+  },
+};
+```
+
+### Always await or waitUntil Promises
+
+A Promise that is not `await`ed, `return`ed, or passed to `ctx.waitUntil()` is a floating promise. Causes: dropped results, swallowed errors, unfinished work. The runtime may terminate the isolate before it completes.
+
+**Check**: async calls in the affected execution path are awaited, returned, or attached to the appropriate lifetime. Use the project's existing floating-promise lint check, such as Oxlint's [typescript/no-floating-promises](https://oxc.rs/docs/guide/usage/linter/rules/typescript/no-floating-promises.html), when available and relevant; otherwise inspect the promise paths directly. Adding lint tooling is a separate change, not a prerequisite for reviewing this behavior.
+
+```ts
+// Correct: await when you need the result
+const response = await fetch("https://api.example.com/process", { method: "POST", body: JSON.stringify(data) });
+
+// Correct: waitUntil when you don't need the result before responding
+ctx.waitUntil(fetch("https://api.example.com/webhook", { method: "POST", body: JSON.stringify(data) }));
+```
+
+Anti-pattern:
+```ts
+// Floating promise — result dropped, error swallowed
+fetch("https://api.example.com/webhook", { method: "POST", body: JSON.stringify(data) });
+```
+
+### Be aware of platform limits
+
+Workers have CPU time limits based on the account plan. Heavy synchronous work — tight loops, large JSON parsing, compute-intensive crypto — can hit the CPU limit and terminate the request.
+
+**Check**: compute-heavy operations that run synchronously. Consider breaking work into smaller chunks, offloading to Queues/Workflows, or using WebAssembly for CPU-intensive tasks.
+
+**Retrieve**: current limits at `/workers/platform/limits/`.
+
+---
+
+## Security
+
+### Use Web Crypto for secure token generation
+
+Use `crypto.randomUUID()` for unique IDs and `crypto.getRandomValues()` for random bytes. `Math.random()` is not cryptographically secure.
+
+For comparing secrets (API keys, HMAC signatures), use `crypto.subtle.timingSafeEqual()`. Hash both values to a fixed size first — do not short-circuit on length mismatch (leaks length via timing).
+
+**Check**: no `Math.random()` for security-sensitive values. Secret comparisons use `timingSafeEqual` with fixed-size hashing.
+
+```ts
+// Secure random UUID
+const sessionId = crypto.randomUUID();
+
+// Secure random bytes
+const tokenBytes = new Uint8Array(32);
+crypto.getRandomValues(tokenBytes);
+const token = Array.from(tokenBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+```
+
+```ts
+// Constant-time comparison — hash first to avoid length leak
+async function verifyToken(provided: string, expected: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const [providedHash, expectedHash] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(provided)),
+    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
+  ]);
+  return crypto.subtle.timingSafeEqual(providedHash, expectedHash);
+}
+```
+
+Anti-pattern:
+```ts
+// Predictable — not cryptographically secure
+const token = Math.random().toString(36).substring(2);
+
+// Timing side-channel — leaks information about the expected value
+return provided === expected;
+```
+
+**Retrieve**: `/workers/runtime-apis/web-crypto/` for current API surface.
+
+### Explicit error handling over passThroughOnException
+
+`passThroughOnException()` is a fail-open mechanism that sends requests to the origin when the Worker throws. It hides bugs and makes debugging difficult. Use explicit try/catch with structured error responses.
+
+**Check**: no `ctx.passThroughOnException()` calls. Error handling uses try/catch with structured JSON error responses and `console.error`.
+
+```ts
+async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  try {
+    const result = await handleRequest(request, env);
+    return Response.json(result);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error(JSON.stringify({ message: "unhandled error", error: message, path: new URL(request.url).pathname }));
+    return Response.json({ error: "Internal server error" }, { status: 500 });
+  }
+}
+```
+
+---
+
+## Development & Testing
+
+### Test with @cloudflare/vitest-pool-workers
+
+Runs tests inside the Workers runtime with real bindings. Catches issues that Node.js-based tests miss.
+
+**Known pitfall**: the Vitest pool auto-injects `nodejs_compat`, so tests pass even if your wrangler config is missing the flag. Always confirm your `wrangler.jsonc` includes `nodejs_compat` if your code depends on Node.js built-ins.
+
+**Check**: test setup uses `@cloudflare/vitest-pool-workers`. Tests cover nullable returns (e.g., KV `.get()` returning `null`).
+
+```ts
+import { describe, it, expect } from "vitest";
+import { env } from "cloudflare:test";
+
+describe("KV operations", () => {
+  it("should store and retrieve a value", async () => {
+    await env.MY_KV.put("key", "value");
+    const result = await env.MY_KV.get("key");
+    expect(result).toBe("value");
+  });
+
+  it("should return null for missing keys", async () => {
+    const result = await env.MY_KV.get("nonexistent");
+    expect(result).toBeNull();
+  });
+});
+```
+
+**Retrieve**: `/workers/testing/vitest-integration/` for current setup and configuration.
+
+ succeeded in 316ms:
+export const normalizeEmail = (email) => typeof email === "string" ? email.trim().toLowerCase() : "";
+
+export function maskEmail(email) {
+  const value = normalizeEmail(email);
+  const parts = value.split("@");
+  return parts.length === 2 && parts.every(Boolean) ? parts[0][0] + "***@" + parts[1] : "***";
+}
+
+export async function csrfTokenFor(jwt) {
+  const bytes = new TextEncoder().encode("tv-admin-csrf:" + jwt);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+export class InviteeError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const ruleEmail = (rule) => normalizeEmail(rule.email?.email);
+
+// Keep the local part unquoted and the domain in DNS label form.
+const EMAIL = /^[a-z0-9_%+'-]+(?:\.[a-z0-9_%+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+export function applyAdd(include, email) {
+  email = normalizeEmail(email);
+  if (email.length > 254 || !EMAIL.test(email)) throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");
+  const emails = include.map(ruleEmail).filter(Boolean);
+  if (emails.includes(email)) throw new InviteeError(409, "already_exists", "该邮箱已在名单中。");
+  if (emails.length >= 50) throw new InviteeError(409, "invitee_limit", "最多可添加 50 个邮箱。");
+  return [...include, { email: { email } }];
+}
+
+export function applyRemove(include, email, confirm, adminEmail) {
+  email = normalizeEmail(email);
+  if (!email || normalizeEmail(confirm) !== email) throw new InviteeError(400, "confirmation_mismatch", "确认邮箱与删除目标不一致。");
+  if (email === normalizeEmail(adminEmail)) throw new InviteeError(409, "admin_protected", "管理员邮箱不可删除。");
+  const remaining = include.filter((rule) => ruleEmail(rule) !== email);
+  if (remaining.length === include.length) throw new InviteeError(404, "email_not_found", "名单中没有该邮箱。");
+  if (!remaining.some(ruleEmail)) throw new InviteeError(409, "last_email", "必须至少保留一个邮箱。");
+  return remaining;
+}
+
+export function listInvitees(include, adminEmail) {
+  const admin = normalizeEmail(adminEmail);
+  const invitees = include.map(ruleEmail).filter(Boolean).map((email) => ({ email, isAdmin: email === admin }));
+  return { invitees, count: invitees.length };
+}
+
+// PUT replaces the policy. Copy writable fields only, including explicit false/null values.
+const WRITABLE = [
+  "name", "decision", "exclude", "require", "session_duration", "approval_groups",
+  "approval_required", "isolation_required", "purpose_justification_required",
+  "purpose_justification_prompt", "mfa_config", "connection_rules",
+];
+
+export function buildPolicyUpdate(policy, include) {
+  const update = { include };
+  for (const field of WRITABLE) {
+    if (Object.hasOwn(policy, field)) update[field] = policy[field];
+  }
+  return update;
+}
+
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+function validRule(rule) {
+  if (!isObject(rule) || Object.keys(rule).length !== 1 || !isObject(Object.values(rule)[0])) return false;
+  return !Object.hasOwn(rule, "email") || Boolean(ruleEmail(rule));
+}
+
+export async function requestPolicy(env, update, fetchImpl = env.__fetch ?? fetch) {
+  const url = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(env.CF_ACCOUNT_ID)
+    + "/access/policies/" + encodeURIComponent(env.TV_POLICY_ID);
+  const headers = { Authorization: "Bearer " + env.CF_ACCESS_API_TOKEN };
+  const options = { headers, method: "GET", redirect: "error", cache: "no-store" };
+  if (update) {
+    options.method = "PUT";
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(update);
+  }
+  try {
+    const res = await fetchImpl(url, options);
+    if (!res.ok) throw new Error();
+    const { success, result } = await res.json();
+    if (success !== true || typeof result?.name !== "string" || !result.name || result.decision !== "allow"
+        || ![result.include, result.require, result.exclude].every((rules) => Array.isArray(rules) && rules.every(validRule))) {
+      throw new Error();
+    }
+    return result;
+  } catch {
+    // Upstream error text and exception messages can contain private addresses.
+    throw new InviteeError(502, "cloudflare_api_error");
+  }
+}
+
+exec
+/bin/bash -lc "python3 - <<'PY'
+from pathlib import Path
+p=Path('src/invitees.js')
+s=p.read_text()
+s=s[:s.index('export function maskEmail')]+s[s.index('export async function csrfTokenFor'):]
+a=s.index('export function applyAdd')
+b=s.index('export function listInvitees')
+s=s[:a]+'''function validatedEmail(value) {
+  const email = normalizeEmail(value);
+  if (email.length > 254 || "'!EMAIL.test(email)) throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");
+  return email;
+}
+
+// Validate the request now, then apply the change to the freshly fetched rules.
+export function prepareAdd(value) {
+  const email = validatedEmail(value);
+  return (include) => {
+    const emails = include.map(ruleEmail).filter(Boolean);
+    if (emails.includes(email)) throw new InviteeError(409, "already_exists", "该邮箱已在名单中。");
+    if (emails.length >= 50) throw new InviteeError(409, "invitee_limit", "最多可添加 50 个邮箱。");
+    return [...include, { email: { email } }];
+  };
+}
+
+export function prepareRemove(value, confirm, adminEmail) {
+  const email = validatedEmail(value);
+  if (normalizeEmail(confirm) !== email) throw new InviteeError(400, "confirmation_mismatch", "确认邮箱与删除目标不一致。");
+  if (email === normalizeEmail(adminEmail)) throw new InviteeError(409, "admin_protected", "管理员邮箱不可删除。");
+  return (include) => {
+    const remaining = include.filter((rule) => ruleEmail(rule) !== email);
+    if (remaining.length === include.length) throw new InviteeError(404, "email_not_found", "名单中没有该邮箱。");
+    if (!remaining.some(ruleEmail)) throw new InviteeError(409, "last_email", "必须至少保留一个邮箱。");
+    return remaining;
+  };
+}
+
+export function applyAdd(include, email) {
+  return prepareAdd(email)(include);
+}
+
+export function applyRemove(include, email, confirm, adminEmail) {
+  return prepareRemove(email, confirm, adminEmail)(include);
+}
+
+'"'''+s[b:]
+s=s.replace('Copy writable fields only, including explicit false/null values.', 'Copy non-null writable fields, preserving false, zero, and empty values.').replace('Object.hasOwn(policy, field))','Object.hasOwn(policy, field) && policy[field] "'!= null)'"').replace('env, update, fetchImpl = env.__fetch ?? fetch','env, update').replace('await fetchImpl(url, options)','await fetch(url, { ...options, signal: AbortSignal.timeout(10_000) })')
+p.write_text(s)
+p=Path('src/worker.js')
+s=p.read_text().replace('import { applyAdd, applyRemove,','import { prepareAdd, prepareRemove,').replace('csrfTokenFor, maskEmail, normalizeEmail','csrfTokenFor, normalizeEmail').replace('const adminHeaders = {','const adminHeaders = {\\n  \"X-Content-Type-Options\": \"nosniff\",')
+a=s.index('  const configured')
+b=s.index('  const token',a)
+s=s[:a]+'''  const config = {};
+  for (const key of [\"ADMIN_ACCESS_AUD\", \"ADMIN_EMAIL\", \"CF_ACCOUNT_ID\", \"TV_POLICY_ID\", \"CF_ACCESS_API_TOKEN\", \"ACCESS_TEAM_DOMAIN\"]) {
+    config[key] = typeof env[key] === \"string\" ? env[key].trim() : \"\";
+  }
+  if ("'!Object.values(config).every(Boolean) || config.ADMIN_ACCESS_AUD === env.ACCESS_AUD?.trim()) {
+    return adminJson({ error: "not_configured", message: "未配置" }, 503);
+  }
+
+'"'''+s[b:]
+a=s.index('  const token',a)
+b=s.index('export default',a)
+s=s[:a]+s[a:b].replace('env.','config.').replace('let body;','let changeInclude;').replace('      body =','      const body =').replace('      if (typeof body?.email "'!== "string") throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");'"','''      changeInclude = url.pathname === \"/admin/invitees/add\" ? prepareAdd(body?.email)
+        : prepareRemove(body?.email, body?.confirm, config.ADMIN_EMAIL);''').replace('requestPolicy(env','requestPolicy(config').replace('''if (method === \"POST\") {
+      const include = url.pathname === \"/admin/invitees/add\" ? applyAdd(policy.include, body.email)
+        : applyRemove(policy.include, body.email, body.confirm, config.ADMIN_EMAIL);''','''if (changeInclude) {
+      const include = changeInclude(policy.include);''')+s[b:]
+p.write_text(s)
+p=Path('docs/INVITEE-ADMIN.md')
+s=p.read_text().replace('会话时长建议设为 1 小时。','会话时长建议设为 1 小时。在该应用的 Cookie 设置中开启 **Path attribute**，将管理会话的 "'`CF_Authorization` Cookie 限定在 `/admin`。若未开启，登录管理页或私有内容时可能覆盖另一边的会话，切换页面会被要求重新登录，已打开的管理页也可能因登录重定向而提交失败。'"').replace('。核对 "'`CF_ACCOUNT_ID`'"','，确认它与私有应用的 "'`ACCESS_AUD` 不同。核对 `CF_ACCOUNT_ID`'"').replace(' 和 "'`Referrer-Policy:'"', '、"'`X-Content-Type-Options: nosniff` 和 `Referrer-Policy:'"')
+p.write_text(s)
+PY
+git diff --stat" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+ docs/INVITEE-ADMIN.md |  6 +++---
+ src/invitees.js       | 58 +++++++++++++++++++++++++++++++--------------------
+ src/worker.js         | 37 ++++++++++++++++++--------------
+ 3 files changed, 59 insertions(+), 42 deletions(-)
+
+exec
+/bin/bash -lc "git diff --check && sed -n '108,162p' src/worker.js" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+
+async function handleAdmin(request, env, url) {
+  const config = {};
+  for (const key of ["ADMIN_ACCESS_AUD", "ADMIN_EMAIL", "CF_ACCOUNT_ID", "TV_POLICY_ID", "CF_ACCESS_API_TOKEN", "ACCESS_TEAM_DOMAIN"]) {
+    config[key] = typeof env[key] === "string" ? env[key].trim() : "";
+  }
+  if (!Object.values(config).every(Boolean) || config.ADMIN_ACCESS_AUD === env.ACCESS_AUD?.trim()) {
+    return adminJson({ error: "not_configured", message: "未配置" }, 503);
+  }
+
+  const token = tokenFrom(request);
+  const payload = await verifyAccess(token, { team: config.ACCESS_TEAM_DOMAIN, aud: config.ADMIN_ACCESS_AUD }).catch(() => null);
+  if (normalizeEmail(payload?.email) !== normalizeEmail(config.ADMIN_EMAIL)) {
+    return adminJson({ error: "forbidden", message: "仅管理员可以访问。" }, 403);
+  }
+  const { method } = request;
+  if (method === "POST") {
+    const type = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+    if (type !== "application/json" || request.headers.get("Origin") !== url.origin
+        || request.headers.get("X-CSRF-Token") !== await csrfTokenFor(token)) {
+      return adminJson({ error: "forbidden", message: "请求验证失败，请刷新管理页。" }, 403);
+    }
+  }
+  const allowed = adminMethods.get(url.pathname);
+  if (!["GET", "HEAD", "POST"].includes(method) || (allowed && !allowed.split(", ").includes(method))) {
+    return adminJson({ error: "method_not_allowed" }, 405, { Allow: allowed ?? "GET, HEAD, POST" });
+  }
+  if (!allowed) return adminJson({ error: "not_found" }, 404);
+  if (url.pathname === "/admin/invitees") {
+    const nonce = crypto.randomUUID().replaceAll("-", "");
+    const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`;
+    return new Response(inviteesPage(nonce, await csrfTokenFor(token)), {
+      headers: { ...adminHeaders, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp },
+    });
+  }
+  try {
+    let changeInclude;
+    if (method === "POST") {
+      const body = await request.json().catch(() => null);
+      changeInclude = url.pathname === "/admin/invitees/add" ? prepareAdd(body?.email)
+        : prepareRemove(body?.email, body?.confirm, config.ADMIN_EMAIL);
+    }
+    let policy = await requestPolicy(config);
+    if (changeInclude) {
+      const include = changeInclude(policy.include);
+      policy = await requestPolicy(config, buildPolicyUpdate(policy, include));
+    }
+    return adminJson(listInvitees(policy.include, config.ADMIN_EMAIL));
+  } catch (err) {
+    if (err instanceof InviteeError) return adminJson({ error: err.code, message: err.message || undefined }, err.status);
+    return adminJson({ error: "internal_error" }, 500);
+  }
+}
+
+export default {
+
+exec
+/bin/bash -lc 'bash scripts/check-no-private.sh' in /workspace/tvshows-work/wt-invitees
+exec
+/bin/bash -lc 'npm test > /tmp/invitees-npm-$$.log 2>&1; result=$?; rg -A12 '"'"'^not ok'"' /tmp/invitees-npm-"'$$.log; tail -12 /tmp/invitees-npm-$$.log; exit "$result"' in /workspace/tvshows-work/wt-invitees
+ succeeded in 312ms:
+check-no-private: ok (149 files)
+
+ succeeded in 3548ms:
+✔ tests/pipeline-python.test.js (2737.730287ms)
+✔ tests/show-curriculum.test.js (136.152943ms)
+✔ tests/srs.test.js (100.012529ms)
+✔ tests/worker.test.js (1216.735534ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2807.416196
+
+exec
+/bin/bash -lc 'node -v && printenv NODE_TEST_CONTEXT && cat package.json' in /workspace/tvshows-work/wt-invitees
+ exited 1 in 0ms:
+v24.22.1
+
+exec
+/bin/bash -lc "rg -c '"'^test'"\\(' tests/*.test.js && git status --short" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+tests/catalog.test.js:11
+tests/srs.test.js:3
+tests/worker.test.js:8
+tests/show-curriculum.test.js:3
+tests/no-private.test.js:3
+tests/curriculum.test.js:2
+tests/i18n-prefs.test.js:10
+tests/import-subtitles.test.js:5
+tests/pipeline-python.test.js:1
+ M docs/INVITEE-ADMIN.md
+ M src/invitees.js
+ M src/worker.js
+
+exec
+/bin/bash -lc 'env -u NODE_TEST_CONTEXT npm test -- --test-reporter=tap > /tmp/invitees-tap-$$.log 2>&1; result=$?; tail -12 /tmp/invitees-tap-$$.log; exit "$result"' in /workspace/tvshows-work/wt-invitees
+ succeeded in 1787ms:
+  duration_ms: 756.601097
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1774.685197
+
+exec
+/bin/bash -lc 'npm test -- --test-isolation=none --test-reporter=tap > /tmp/invitees-cases-$$.log 2>&1; result=$?; tail -12 /tmp/invitees-cases-$$.log; exit "$result"' in /workspace/tvshows-work/wt-invitees
+ succeeded in 2586ms:
+  duration_ms: 1.08611
+  type: 'test'
+  ...
+1..66
+# tests 66
+# suites 0
+# pass 66
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2567.565193
+
+codex
+现有 66 个测试全部通过，私有文件检查也已通过。我会再用内存中的模拟策略接口核对三项行为：无效 POST 的策略请求次数、GET/PUT 超时的 502 响应，以及有效假值的保留。
+exec
+/bin/bash -lc "node --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import worker, {csrfTokenFor} from './src/worker.js';
+const team = 'https://team.example.com', origin = 'https://tv.example.com', admin = 'owner@example.com';
+const env = {ACCESS_TEAM_DOMAIN: ' '+team+' ', ADMIN_ACCESS_AUD:' admin ', ACCESS_AUD:' private ', ADMIN_EMAIL:' '+admin+' ', CF_ACCOUNT_ID:' account ', TV_POLICY_ID:' policy ', CF_ACCESS_API_TOKEN:' '+crypto.randomUUID()+' '};
+const alg = {name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'};
+const pair=await crypto.subtle.generateKey(alg,true,['sign','verify']);
+const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+const data=enc({alg:'RS256',kid:'one'})+'.'+enc({aud:'admin',iss:team,email:admin,exp:Date.now()/1000+60});
+const jwt=data+'.'+Buffer.from(await crypto.subtle.sign(alg,pair.privateKey,Buffer.from(data))).toString('base64url');
+const headers={Origin:origin,'Content-Type':'application/json','X-CSRF-Token':await csrfTokenFor(jwt),'Cf-Access-Jwt-Assertion':jwt};
+const calls=[];
+const policy={name:'test',decision:'allow',include:[{email:{email:admin}}],require:[],exclude:[],approval_required:false,purpose_justification_prompt:'',session_duration:0,approval_groups:null,mfa_config:undefined};
+let timeoutMethod;
+globalThis.fetch=async (url, opts)=>{
+ if(url===team+'/cdn-cgi/access/certs') return Response.json({keys:[{...await crypto.subtle.exportKey('jwk',pair.publicKey),kid:'one'}]});
+ assert.equal(url,'https://api.cloudflare.com/client/v4/accounts/account/access/policies/policy');
+ assert.ok(opts.headers.Authorization==='Bearer '+env.CF_ACCESS_API_TOKEN.trim());
+ assert.ok(opts.signal instanceof AbortSignal);
+ calls.push(opts.method);
+ if(opts.method===timeoutMethod) throw new DOMException('timeout','TimeoutError');
+ const result=opts.body ? JSON.parse(opts.body) : policy;
+ if(opts.method==='PUT') {
+   for(const k of ['require','exclude','approval_required','purpose_justification_prompt','session_duration']) assert.deepEqual(result[k],policy[k]);
+   for(const k of ['approval_groups','mfa_config']) assert.ok("'!Object.hasOwn(result,k));
+ }
+ return Response.json({success:true,result});
+};
+async function check(action,body,status,methods,config=env){
+ calls.length=0;
+ const res=await worker.fetch(new Request(origin+'"'/admin/invitees/'+action,{method:'POST',headers,body:JSON.stringify(body)}),config);
+ assert.equal(res.status,status);assert.deepEqual(calls,methods);assert.equal(res.headers.get('X-Content-Type-Options'),'nosniff');
+}
+const guest='guest@example.com';
+await check('add',{email:guest},503,[],{...env,ACCESS_AUD:'admin  '});
+for(const email of ['bad','x'.repeat(250)+'@example.com']) for(const action of ['add','remove']) await check(action,{email,confirm:email},400,[]);
+await check('remove',{email:guest,confirm:admin},400,[]);
+await check('remove',{email:admin,confirm:admin},409,[]);
+await check('add',{email:admin},409,['GET']);
+await check('remove',{email:guest,confirm:guest},404,['GET']);
+await check('add',{email:guest},200,['GET','PUT']);
+for(timeoutMethod of ['GET','PUT']) await check('add',{email:guest},502,timeoutMethod==='PUT'?['GET','PUT']:['GET']);
+console.log('Offline admin route checks passed');
+JS" in /workspace/tvshows-work/wt-invitees
+ succeeded in 33ms:
+Offline admin route checks passed
+
+codex
+已在 `feat/invitee-admin` 的 `17be0a7` 上完成全部五项修复，改动保留在当前 worktree。
+
+| 文件 | 改动要点 |
+|---|---|
+| [src/invitees.js](/workspace/tvshows-work/wt-invitees/src/invitees.js) | 移除 `env.__fetch` 和 `maskEmail`。策略 GET、PUT 直接使用全局 `fetch`，各自限时 10 秒，超时返回 502。`buildPolicyUpdate` 跳过 `null`、`undefined`，保留 `false`、`""`、`[]` 和 `0`，并同步更新注释。 |
+| [src/worker.js](/workspace/tvshows-work/wt-invitees/src/worker.js) | 六项管理配置统一 `trim()` 后使用。管理 AUD 与私有 AUD 去除首尾空白后相同，立即返回 503。所有管理响应均带 `X-Content-Type-Options: nosniff`。POST 在读取策略前校验邮箱格式、长度、删除确认和管理员保护，读取后再判断重复、不存在、上限和最后一个邮箱。移除 `maskEmail` 再导出，保留其余纯函数导出。 |
+| [docs/INVITEE-ADMIN.md](/workspace/tvshows-work/wt-invitees/docs/INVITEE-ADMIN.md) | 部署步骤明确要求开启 **Path attribute**，将管理会话的 `CF_Authorization` 限定在 `/admin`，并说明未开启时可能出现会话互相覆盖、重复登录和管理页提交失败。 |
+
+**验证结果**：`npm test` 通过，按用例展开复跑为 **66/66**，零跳过。`bash scripts/check-no-private.sh` 通过，共检查 **149 个文件**。离线模拟另行确认了无效 POST 对策略 API 的调用次数为零、有效假值保留，以及 GET、PUT 超时均返回 502。
+
+五项修复均已处理。按要求未新增测试文件、未提交、推送或部署，也未调用真实 Cloudflare。
+tokens used
+36,291
+已在 `feat/invitee-admin` 的 `17be0a7` 上完成全部五项修复，改动保留在当前 worktree。
+
+| 文件 | 改动要点 |
+|---|---|
+| [src/invitees.js](/workspace/tvshows-work/wt-invitees/src/invitees.js) | 移除 `env.__fetch` 和 `maskEmail`。策略 GET、PUT 直接使用全局 `fetch`，各自限时 10 秒，超时返回 502。`buildPolicyUpdate` 跳过 `null`、`undefined`，保留 `false`、`""`、`[]` 和 `0`，并同步更新注释。 |
+| [src/worker.js](/workspace/tvshows-work/wt-invitees/src/worker.js) | 六项管理配置统一 `trim()` 后使用。管理 AUD 与私有 AUD 去除首尾空白后相同，立即返回 503。所有管理响应均带 `X-Content-Type-Options: nosniff`。POST 在读取策略前校验邮箱格式、长度、删除确认和管理员保护，读取后再判断重复、不存在、上限和最后一个邮箱。移除 `maskEmail` 再导出，保留其余纯函数导出。 |
+| [docs/INVITEE-ADMIN.md](/workspace/tvshows-work/wt-invitees/docs/INVITEE-ADMIN.md) | 部署步骤明确要求开启 **Path attribute**，将管理会话的 `CF_Authorization` 限定在 `/admin`，并说明未开启时可能出现会话互相覆盖、重复登录和管理页提交失败。 |
+
+**验证结果**：`npm test` 通过，按用例展开复跑为 **66/66**，零跳过。`bash scripts/check-no-private.sh` 通过，共检查 **149 个文件**。离线模拟另行确认了无效 POST 对策略 API 的调用次数为零、有效假值保留，以及 GET、PUT 超时均返回 502。
+
+五项修复均已处理。按要求未新增测试文件、未提交、推送或部署，也未调用真实 Cloudflare。

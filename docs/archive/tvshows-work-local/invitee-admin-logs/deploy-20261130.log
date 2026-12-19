@@ -1,0 +1,15 @@
+No updated asset files to upload. Proceeding with deployment...
+Total Upload: 18.91 KiB / gzip: 6.33 KiB
+Your Worker has access to the following bindings:
+Binding                                                                  Resource                  
+env.ASSETS                                                               Assets                    
+env.ACCESS_TEAM_DOMAIN ("https://alaninsights.cloudflareaccess...")      Environment Variable      
+env.ACCESS_AUD ("7ced6fd4afa7c36a8ca62b7818a54e23cd90f...")              Environment Variable      
+env.ADMIN_ACCESS_AUD ("7590e7fa26c2c490c66f23a8f97ef27fa67b7...")        Environment Variable      
+env.CF_ACCOUNT_ID ("ea884be522b147922e986feade4a2cfb")                   Environment Variable      
+env.TV_POLICY_ID ("b5835044-0de9-44d8-8db1-fa27807e7af9")                Environment Variable      
+
+Uploaded language-learning-with-tv-shows (6.70 sec)
+Deployed language-learning-with-tv-shows triggers (1.15 sec)
+  tv.alanzhu.dev (custom domain)
+Current Version ID: a9278f24-8edf-4859-8296-339c2cafc02c

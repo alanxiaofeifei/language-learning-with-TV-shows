@@ -1,0 +1,1631 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0
+--------
+workdir: /workspace/tvshows-work/wt-invitees
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a229d3-a848-7cf3-ab2a-d474ea73e77c
+--------
+user
+# 委派：按 Claude Code 审查修复 PR #12（feat/invitee-admin，HEAD 7eccd7a）
+
+审查原文：/workspace/tvshows-work/invitee-admin-logs/claude-review.md（先读）。在当前 worktree 修复：
+
+## 必修
+1. **Blocker**：`src/invitees.js` 的 Cloudflare API fetch 用了 `redirect: "error"`，workerd 只接受 "follow"/"manual"，会抛 TypeError → 生产全部 502。改为 `redirect: "manual"`，并显式把任何 3xx（以及 `res.type === "opaqueredirect"` / status 0）当失败 → 502（现有 `!res.ok` 已覆盖 3xx，但请让意图明确）。`src/invitees-page.js` 浏览器端的 `redirect: "error"` 合法，不改。
+   在 `tests/admin-invitees.test.js` 的 fetch mock 里记录 `init.redirect` 与 `init.cache`，对 GET 和 PUT 断言 `redirect === "manual"`；新增用例：上游返回 302（带 Location）→ 502 且无泄露。
+2. **Minor**：删除时不要套用新增的严格邮箱正则。删除只要求：字符串、规范化（trim+小写）后非空、≤254、与 confirm 相同、不是管理员；之后按现有名单精确匹配（不存在 → 404）。新增保持严格正则。补测试：名单里有一个不符合严格正则但合法的邮箱（例如 `user!tag@example.com` 或顶级域为 punycode 的 `@example.xn--p1ai` 之类，务必是 example 域假地址）可以被删除。
+3. **Minor**：`buildPolicyUpdate` 改为保留 GET 返回的所有字段（而不是白名单），只去掉已知只读字段（`id`、`uid`、`created_at`、`updated_at`、`app_count`、`reusable`、`precedence`）和值为 null/undefined 的字段；只替换 `include`（且只改其中的 email 规则，非 email 规则与顺序不变）。更新测试：GET 结果里出现一个未知可写字段（如 `future_field: "x"`）时 PUT 原样带上；只读字段不带。
+4. **Minor**：`docs/INVITEE-ADMIN.md` 第 3 步写明：`ADMIN_ACCESS_AUD` 不是机密，必须通过 PR 提交进 `wrangler.jsonc` 并合并到 main 后再部署；只在本地改会在下次部署时被重置为空，入口变 503。
+5. **Minor**：`AGENTS.md` 恢复硬约束：不得放宽 Access 策略——不得向共享策略加入非 email 的 include 规则（everyone、域名、组、IP 等），不得放松 require/exclude，不得删除 Access 应用；受邀人邮箱的增删只由 Alan 通过 `/admin/invitees` 或其明确要求进行。
+
+## Nit（做）
+6. AGENTS.md 的 Checks 段加上 admin 测试文件，以及部署后检查：预览 `/admin/invitees` 为 503；生产匿名访问跳转 Access 登录。
+7. `HEAD /admin/invitees/list` 不调用 Cloudflare API，直接返回 200 空 body 与相同头（GET 照旧）。相应调整/补测试。
+8. `/admin` 与 `/admin/`：鉴权通过后 302 到 `/admin/invitees`（鉴权失败照旧 403/503）。补测试。
+9. 补断言：页面 HTML 不含 `innerHTML`；预览形状（env 无任何 ADMIN_* 且无 JWT）→ 503。
+
+## 允许 / 禁止
+- 允许：修改 src/、tests/admin-invitees.test.js、docs/INVITEE-ADMIN.md、AGENTS.md；运行 `npm test`、`bash scripts/check-no-private.sh`。
+- 禁止：git commit/push（编排者提交）、部署、联网、真实 Cloudflare 调用、wrangler 登录/secret、改其它文件或目录；不得出现真实邮箱（仅 @example.com 等 example 域）或任何 token；不得删除/弱化现有断言。现有全部测试必须通过。
+
+## 返回
+逐条改动（文件:要点）、`npm test` 汇总（tests/pass/fail）、check-no-private 输出、未做项及理由。
+codex
+我会先读 Claude Code 的审查原文，再逐项修改当前 worktree，并用离线测试验证。
+exec
+/bin/bash -lc 'cat /workspace/tvshows-work/invitee-admin-logs/claude-review.md' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+# PR #12 独立审查报告（`feat/invitee-admin`，HEAD `7eccd7a`，对比 `fdeb82a`）
+
+**结论：request-changes。** 共 1 个 blocker：管理入口部署到生产后，每一次 Cloudflare API 调用都会失败，名单的读取、添加、删除全部返回 502。失败方向是关闭的，不会泄露数据或放行越权访问。其余是 minor 和 nit。
+
+`npm test` 78 项全部通过，`check-no-private.sh` 结果为 ok（150 files）。diff 里出现的邮箱都是 `@example.com` 的各种大小写写法，新增代码没有任何 `console.*`。
+
+## Blocker
+
+**1. `src/invitees.js:90`：`redirect: "error"` 在 Workers 运行时不可用**
+- **问题**：`requestPolicy` 调用 fetch 时用了 `{ redirect: "error", ... }`。workerd 只接受 `"follow"` 和 `"manual"`，传入 `"error"` 会直接抛 TypeError。本仓库 `node_modules/@cloudflare/workerd-linux-64/bin/workerd`（1.20261123.1）里能找到报错原文：`Invalid redirect value, must be one of "follow" or "manual" ("error" won't be implemented since it does not make sense at the edge; use "manual" and check the response status code).`
+- **为何有害**：这个异常会被第 105 行的 `catch` 吞掉并转成 502。结果是生产上 `/admin/invitees/list`、`add`、`remove` 全部返回 502，功能完全不可用。测试跑在 Node 里，Node 支持 `"error"`，fetch mock 也不检查 `init.redirect`，所以测试发现不了。
+- **核实程度**：我试过用本地 Miniflare 实际运行，但这个 beta 版的配置格式和 README 不一致，没能跑起来。上述结论依据的是二进制里的报错字符串，这段字符串正好对应 workerd 的参数校验逻辑。
+- **修改建议**：
+  - 改为 `redirect: "manual"`。现有的 `if (!res.ok) throw` 已经会把 3xx 当作失败，安全语义不变。
+  - 测试 mock 记录 `init.redirect` 和 `init.cache`，断言 `redirect === "manual"`。
+  - 最好在部署前用 `wrangler dev` 或 vitest-pool-workers 在 workerd 里冒烟一次 list 请求（上游用 mock）。
+- 浏览器页面脚本里的 `redirect: "error"`（`src/invitees-page.js:64`）在浏览器中是合法的，不需要改。
+- `cache: "no-store"` 在 compat date 2024-11-11 之后的 workerd 中受支持，本项目的 `2026-11-24` 没问题。
+
+## Minor
+
+**2. `src/invitees.js:39-41`：删除也套用新增时的严格邮箱正则**
+- **问题**：`prepareRemove` 先调用 `validatedEmail`。如果策略里已有的邮箱不符合本地正则，删除时会直接返回 400。例如：顶级域是 punycode `xn--…`、顶级域含数字、本地部分含 `!#$&*=?^{|}~`，或者是在 Cloudflare 控制台加进去的地址。
+- **为何有害**：这类邮箱会出现在列表里，也有删除按钮，但永远删不掉，只能回 Cloudflare 控制台处理。
+- **修改建议**：新增时保留严格正则。删除时只要求非空、≤254 字符、规范化后与 `confirm` 相同，再由现有的“不存在 → 404”逻辑把关。
+
+**3. `src/invitees.js:66-78`：PUT 字段用白名单，未知字段会被悄悄丢弃**
+- **问题**：需求要求更新时其他字段原样保留。现在 `buildPolicyUpdate` 只复制 WRITABLE 列出的字段。如果 Cloudflare 以后给策略加了新的可写字段，GET 能读到，但 PUT 时会丢掉，被重置成默认值。
+- **修改建议**：维护一个已知只读字段列表（`id`、`created_at`、`updated_at`、`app_count`、`reusable`、`precedence`）。如果 GET 结果里出现不在“WRITABLE ∪ 只读 ∪ include”中的非空字段，就以 502 拒绝写入（fail closed），并补一个测试。
+- 按我对当前 API 的了解，现有白名单是全的。我没有联网核对（任务禁止）。
+
+**4. `docs/INVITEE-ADMIN.md` 第 3 步：没说明 AUD 要提交进 Git**
+- **问题**：`wrangler.jsonc` 里的 vars 每次部署都会覆盖线上值。文档只写了“填入”，没写“提交”。
+- **为何有害**：如果只在本地改、不提交，下次从 `main` 部署时 `ADMIN_ACCESS_AUD` 会被重置为空字符串，管理入口静默变成 503。安全上没问题，但会让人困惑。
+- **修改建议**：写明 AUD 不是机密，应通过 PR 提交到 `wrangler.jsonc`，并且先合并再部署。
+
+**5. `AGENTS.md:7`：删掉了 “never widen the Access policy”**
+- **问题**：新文字只写了“Agents may change the list only at Alan's explicit request”。原来那条更宽的硬性约束没有了：禁止往共享策略里加 `everyone`、域名、组或 IP 这类非邮箱规则。
+- **修改建议**：恢复类似的规定，例如 “Never add non-email include rules or relax require/exclude on the shared policy.”
+
+## Nit
+6. AGENTS.md 的 Checks 段没有提到新增的 admin 测试，也没有列部署后的 /admin 检查：预览环境 `/admin/invitees` 应为 503，生产匿名访问应跳转 Access 登录。
+7. `src/worker.js:166-167`：对 list 接口的 HEAD 请求会真实请求一次 Cloudflare API。只有管理员能触发，影响很小，可以直接返回。
+8. `/admin` 根路径在认证后返回 404，可以 302 跳转到 `/admin/invitees`，方便使用。
+9. 测试还可以补几项断言：
+   - 页面 HTML 不含 `innerHTML`，并且只用 `textContent` 渲染。
+   - 预览环境的形状（env 里没有任何 ADMIN_*、请求不带 JWT）返回 503。
+   - 第 1 条提到的 redirect 选项断言。
+
+## 核对通过的关键项
+- **名单来源**：名单只来自共享策略 include 中的 email 规则，代码、KV、vars 里没有第二份。写入流程是先 GET 再整体 PUT，只改 include 中的 email 规则。include 里的非邮箱规则保持原顺序，require 和 exclude 原样回传。只读字段和值为 null 的字段会被省略，值为 false 或空字符串的字段会保留。页面显示的是 PUT 返回的结果。
+- **身份校验**：
+  - 用 `verifyAccess` 校验 RS256 签名、kid、`ADMIN_ACCESS_AUD`、iss、exp 和 nbf，再把 email 规范化后与 `ADMIN_EMAIL` 比对。
+  - 持 private AUD 的 JWT、受邀人邮箱、缺 email 的 JWT（含服务令牌）、坏签名、错误签发者、过期 JWT、无 JWT，一律返回 403，且不会调用 API。
+  - 6 项配置中任一缺失或为空白，或者 `ADMIN_ACCESS_AUD` 与 `ACCESS_AUD` 相同（去空白后比较），返回 503。
+  - 预览环境的 vars 里没有管理配置，访问返回 503。`wrangler.jsonc` 顶层的 `assets.run_worker_first` 会被预览环境继承，所以预览的 /admin 也会先进 Worker。
+- **写操作校验**：
+  - 非法邮箱、`confirm` 不一致、试图删除管理员，都会在调用 API 之前被拒绝。
+  - 重复添加返回 409（不区分大小写），删除不存在的邮箱返回 404，删光最后一个邮箱返回 409，上限 50 条（从 49 加到 50 允许，从 50 再加返回 409）。
+  - 每次只调用配置中固定的账户和策略 URL，带 10 秒超时。
+  - 所有上游失败统一返回 502，响应体不含上游内容、token 或邮箱（测试断言了响应里没有 `@` 和 token）。
+- **CSRF**：同源 Origin（scheme、host、port 都核对）、`application/json` 类型、绑定当前 JWT 的 `X-CSRF-Token` 三者缺一即 403。这个检查放在认证之后，不会调用 API。
+- **页面安全**：
+  - 管理响应都带 `no-store`、`noindex`、`X-Frame-Options: DENY`、`nosniff`、`no-referrer`。
+  - CSP 是 `default-src 'none'`，script 和 style 用每次请求重新生成的 nonce，并设置了 `frame-ancestors 'none'`、`form-action 'none'`、`base-uri 'none'`、`connect-src 'self'`。
+  - HTML 里只插入 nonce（hex）和 CSRF token（base64url），邮箱通过 JSON 获取后用 `textContent` 渲染。添加和删除都先经过 `window.confirm`。
+- **无泄露**：日志不打印邮箱或 token（没有任何日志语句）。仓库里没有真实邮箱或密钥。`CF_ACCOUNT_ID`、`TV_POLICY_ID` 和 AUD 都不是机密。
+- **无回归**：/admin 分支在 /private 之前处理，并且只匹配 `/admin` 和 `/admin/*`。`/private/*` 的 JWT 校验、`me.json` 和缓存头都没有变化；用 admin AUD 的 JWT 访问 /private 会返回 403。公开路径照常转给 ASSETS。
+- **文档**：
+  - token 权限写的是 Account › Access: Apps and Policies › Edit、仅限本账户，这与可复用策略接口的要求一致。文档也如实说明了这个权限可以修改账户内所有 Access 应用和策略，并写了到期轮换和撤销流程。
+  - Cookie Path attribute、管理应用只关联 Alan 专用的 Google 策略、secret 用交互方式输入、部署前要先构建 `site/private`、验证清单、回滚步骤（删除 secret 后返回 503，名单变更不会随之回滚），这些都写到了。
+- **测试质量**：
+  - `withMockFetch` 和 `AbortSignal.timeout` 的替换都在 `finally` 中恢复，并且每个测试都重置 JWKS 缓存。node:test 每个文件单独一个进程，文件内的测试按顺序执行，不会互相串扰。
+  - 断言是实打实的：PUT 请求体逐字段核对，校验失败的用例断言 API 调用次数为 0，坏签名用的是同一个 kid 的另一把密钥。不存在恒真的断言。
+  - 测试数据只用了 `@example.com` 和 `test-token-not-real`。
+  - 唯一被 mock 掩盖的问题就是第 1 条：Node 和 workerd 的 fetch 行为不一样。
+
+exec
+/bin/bash -lc 'cat src/invitees.js' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+export const normalizeEmail = (email) => typeof email === "string" ? email.trim().toLowerCase() : "";
+
+export async function csrfTokenFor(jwt) {
+  const bytes = new TextEncoder().encode("tv-admin-csrf:" + jwt);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+export class InviteeError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const ruleEmail = (rule) => normalizeEmail(rule.email?.email);
+
+// Keep the local part unquoted and the domain in DNS label form.
+const EMAIL = /^[a-z0-9_%+'-]+(?:\.[a-z0-9_%+'-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+function validatedEmail(value) {
+  const email = normalizeEmail(value);
+  if (email.length > 254 || !EMAIL.test(email)) throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");
+  return email;
+}
+
+// Validate the request now, then apply the change to the freshly fetched rules.
+export function prepareAdd(value) {
+  const email = validatedEmail(value);
+  return (include) => {
+    const emails = include.map(ruleEmail).filter(Boolean);
+    if (emails.includes(email)) throw new InviteeError(409, "already_exists", "该邮箱已在名单中。");
+    if (emails.length >= 50) throw new InviteeError(409, "invitee_limit", "最多可添加 50 个邮箱。");
+    return [...include, { email: { email } }];
+  };
+}
+
+export function prepareRemove(value, confirm, adminEmail) {
+  const email = validatedEmail(value);
+  if (normalizeEmail(confirm) !== email) throw new InviteeError(400, "confirmation_mismatch", "确认邮箱与删除目标不一致。");
+  if (email === normalizeEmail(adminEmail)) throw new InviteeError(409, "admin_protected", "管理员邮箱不可删除。");
+  return (include) => {
+    const remaining = include.filter((rule) => ruleEmail(rule) !== email);
+    if (remaining.length === include.length) throw new InviteeError(404, "email_not_found", "名单中没有该邮箱。");
+    if (!remaining.some(ruleEmail)) throw new InviteeError(409, "last_email", "必须至少保留一个邮箱。");
+    return remaining;
+  };
+}
+
+export function applyAdd(include, email) {
+  return prepareAdd(email)(include);
+}
+
+export function applyRemove(include, email, confirm, adminEmail) {
+  return prepareRemove(email, confirm, adminEmail)(include);
+}
+
+export function listInvitees(include, adminEmail) {
+  const admin = normalizeEmail(adminEmail);
+  const invitees = include.map(ruleEmail).filter(Boolean).map((email) => ({ email, isAdmin: email === admin }));
+  return { invitees, count: invitees.length };
+}
+
+// PUT replaces the policy. Copy non-null writable fields, preserving false, zero, and empty values.
+const WRITABLE = [
+  "name", "decision", "exclude", "require", "session_duration", "approval_groups",
+  "approval_required", "isolation_required", "purpose_justification_required",
+  "purpose_justification_prompt", "mfa_config", "connection_rules",
+];
+
+export function buildPolicyUpdate(policy, include) {
+  const update = { include };
+  for (const field of WRITABLE) {
+    if (Object.hasOwn(policy, field) && policy[field] != null) update[field] = policy[field];
+  }
+  return update;
+}
+
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+function validRule(rule) {
+  if (!isObject(rule) || Object.keys(rule).length !== 1 || !isObject(Object.values(rule)[0])) return false;
+  return !Object.hasOwn(rule, "email") || Boolean(ruleEmail(rule));
+}
+
+export async function requestPolicy(env, update) {
+  const url = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(env.CF_ACCOUNT_ID)
+    + "/access/policies/" + encodeURIComponent(env.TV_POLICY_ID);
+  const headers = { Authorization: "Bearer " + env.CF_ACCESS_API_TOKEN };
+  const options = { headers, method: "GET", redirect: "error", cache: "no-store" };
+  if (update) {
+    options.method = "PUT";
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(update);
+  }
+  try {
+    const res = await fetch(url, { ...options, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error();
+    const { success, result } = await res.json();
+    if (success !== true || typeof result?.name !== "string" || !result.name || result.decision !== "allow"
+        || ![result.include, result.require, result.exclude].every((rules) => Array.isArray(rules) && rules.every(validRule))) {
+      throw new Error();
+    }
+    return result;
+  } catch {
+    // Upstream error text and exception messages can contain private addresses.
+    throw new InviteeError(502, "cloudflare_api_error");
+  }
+}
+
+exec
+/bin/bash -lc 'git status --short --branch && git rev-parse --short HEAD' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+## feat/invitee-admin...origin/feat/invitee-admin
+7eccd7a
+
+exec
+/bin/bash -lc 'cat tests/admin-invitees.test.js' in /workspace/tvshows-work/wt-invitees
+exec
+/bin/bash -lc "sed -n '95,245p' src/worker.js" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+const adminHeaders = {
+  "X-Content-Type-Options": "nosniff",
+  "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+};
+
+function adminJson(value, status = 200, headers = {}) {
+  return Response.json(value, { status, headers: { ...adminHeaders, ...headers } });
+}
+
+const adminMethods = new Map([
+  ["/admin/invitees", "GET, HEAD"], ["/admin/invitees/list", "GET, HEAD"],
+  ["/admin/invitees/add", "POST"], ["/admin/invitees/remove", "POST"],
+]);
+
+async function handleAdmin(request, env, url) {
+  const config = {};
+  for (const key of ["ADMIN_ACCESS_AUD", "ADMIN_EMAIL", "CF_ACCOUNT_ID", "TV_POLICY_ID", "CF_ACCESS_API_TOKEN", "ACCESS_TEAM_DOMAIN"]) {
+    config[key] = typeof env[key] === "string" ? env[key].trim() : "";
+  }
+  if (!Object.values(config).every(Boolean) || config.ADMIN_ACCESS_AUD === env.ACCESS_AUD?.trim()) {
+    return adminJson({ error: "not_configured", message: "未配置" }, 503);
+  }
+
+  const token = tokenFrom(request);
+  const payload = await verifyAccess(token, { team: config.ACCESS_TEAM_DOMAIN, aud: config.ADMIN_ACCESS_AUD }).catch(() => null);
+  if (normalizeEmail(payload?.email) !== normalizeEmail(config.ADMIN_EMAIL)) {
+    return adminJson({ error: "forbidden", message: "仅管理员可以访问。" }, 403);
+  }
+  const { method } = request;
+  if (method === "POST") {
+    const type = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+    if (type !== "application/json" || request.headers.get("Origin") !== url.origin
+        || request.headers.get("X-CSRF-Token") !== await csrfTokenFor(token)) {
+      return adminJson({ error: "forbidden", message: "请求验证失败，请刷新管理页。" }, 403);
+    }
+  }
+  const allowed = adminMethods.get(url.pathname);
+  if (!["GET", "HEAD", "POST"].includes(method) || (allowed && !allowed.split(", ").includes(method))) {
+    return adminJson({ error: "method_not_allowed" }, 405, { Allow: allowed ?? "GET, HEAD, POST" });
+  }
+  if (!allowed) return adminJson({ error: "not_found" }, 404);
+  if (url.pathname === "/admin/invitees") {
+    const nonce = crypto.randomUUID().replaceAll("-", "");
+    const csp = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`;
+    return new Response(inviteesPage(nonce, await csrfTokenFor(token)), {
+      headers: { ...adminHeaders, "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp },
+    });
+  }
+  try {
+    let changeInclude;
+    if (method === "POST") {
+      const body = await request.json().catch(() => null);
+      changeInclude = url.pathname === "/admin/invitees/add" ? prepareAdd(body?.email)
+        : prepareRemove(body?.email, body?.confirm, config.ADMIN_EMAIL);
+    }
+    let policy = await requestPolicy(config);
+    if (changeInclude) {
+      const include = changeInclude(policy.include);
+      policy = await requestPolicy(config, buildPolicyUpdate(policy, include));
+    }
+    return adminJson(listInvitees(policy.include, config.ADMIN_EMAIL));
+  } catch (err) {
+    if (err instanceof InviteeError) return adminJson({ error: err.code, message: err.message || undefined }, err.status);
+    return adminJson({ error: "internal_error" }, 500);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) {
+      const res = await handleAdmin(request, env, url);
+      return request.method === "HEAD" ? new Response(null, res) : res;
+    }
+    if (url.pathname.startsWith("/private/") || url.pathname === "/private") {
+      let payload = null;
+      try { payload = await verifyAccess(tokenFrom(request), { team: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD }); } catch { payload = null; }
+      if (!payload) return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store" } });
+      if (url.pathname === "/private/me.json") {
+        if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method Not Allowed", { status: 405, headers: { "Cache-Control": "no-store" } });
+        return new Response(JSON.stringify(prefsFor(payload.email, env.USER_PREFS)), {
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+        });
+      }
+      const res = await env.ASSETS.fetch(request);
+      const out = new Response(res.body, res);
+      out.headers.set("Cache-Control", "private, max-age=3600");
+      out.headers.set("X-Robots-Tag", "noindex");
+      return out;
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
+
+ succeeded in 0ms:
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker, {
+  applyAdd,
+  applyRemove,
+  buildPolicyUpdate,
+  csrfTokenFor,
+  resetJwksCache,
+} from '../src/worker.js';
+import { listInvitees } from '../src/invitees.js';
+
+const ORIGIN = 'https://tv.example';
+const TEAM = 'https://team.cloudflareaccess.com';
+const PRIVATE_AUD = 'private-aud-test';
+const ADMIN_AUD = 'admin-aud-test';
+const ADMIN_EMAIL = 'admin@example.com';
+const ACCOUNT_ID = 'acct-test-123';
+const POLICY_ID = 'policy-test-456';
+const API_TOKEN = 'test-token-not-real';
+const POLICY_URL = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/access/policies/${POLICY_ID}`;
+
+const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+
+async function makeKeypair(kid) {
+  const { publicKey, privateKey } = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', publicKey)), kid };
+  return { kid, privateKey, jwk };
+}
+
+async function signJwt(keypair, payload) {
+  const head = enc({ alg: 'RS256', kid: keypair.kid });
+  const body = enc(payload);
+  const sig = Buffer.from(
+    await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keypair.privateKey, new TextEncoder().encode(`${head}.${body}`)),
+  ).toString('base64url');
+  return `${head}.${body}.${sig}`;
+}
+
+const mainKey = await makeKeypair('admin-kid-1');
+const rogueKey = await makeKeypair('admin-kid-1');
+
+async function buildTokens() {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    admin: await signJwt(mainKey, { aud: [ADMIN_AUD], iss: TEAM, exp: now + 600, email: ADMIN_EMAIL, jti: 'tok-1' }),
+    adminOtherSession: await signJwt(mainKey, { aud: [ADMIN_AUD], iss: TEAM, exp: now + 600, email: ADMIN_EMAIL, jti: 'tok-2' }),
+    adminMixed: await signJwt(mainKey, { aud: [ADMIN_AUD], iss: TEAM, exp: now + 600, email: '  ADMIN@Example.COM  ' }),
+    privateAud: await signJwt(mainKey, { aud: [PRIVATE_AUD], iss: TEAM, exp: now + 600, email: ADMIN_EMAIL }),
+    invitee: await signJwt(mainKey, { aud: [ADMIN_AUD], iss: TEAM, exp: now + 600, email: 'guest@example.com' }),
+    noEmail: await signJwt(mainKey, { aud: [ADMIN_AUD], iss: TEAM, exp: now + 600 }),
+    expired: await signJwt(mainKey, { aud: [ADMIN_AUD], iss: TEAM, exp: now - 60, email: ADMIN_EMAIL }),
+    wrongIss: await signJwt(mainKey, { aud: [ADMIN_AUD], iss: 'https://wrong.cloudflareaccess.com', exp: now + 600, email: ADMIN_EMAIL }),
+    badSig: await signJwt(rogueKey, { aud: [ADMIN_AUD], iss: TEAM, exp: now + 600, email: ADMIN_EMAIL }),
+  };
+}
+
+const tokens = await buildTokens();
+
+function baseEnv(overrides = {}) {
+  let assetCalls = 0;
+  const env = {
+    ACCESS_TEAM_DOMAIN: TEAM,
+    ACCESS_AUD: PRIVATE_AUD,
+    ADMIN_ACCESS_AUD: ADMIN_AUD,
+    ADMIN_EMAIL,
+    CF_ACCOUNT_ID: ACCOUNT_ID,
+    TV_POLICY_ID: POLICY_ID,
+    CF_ACCESS_API_TOKEN: API_TOKEN,
+    ASSETS: {
+      fetch: async () => {
+        assetCalls++;
+        return new Response('public-asset');
+      },
+    },
+    ...overrides,
+  };
+  return { env, assetCalls: () => assetCalls };
+}
+
+function samplePolicy(overrides = {}) {
+  return {
+    id: POLICY_ID,
+    created_at: '2025-01-01T00:00:00Z',
+    updated_at: '2025-02-01T00:00:00Z',
+    app_count: 2,
+    precedence: 1,
+    reusable: true,
+    name: 'TV study: shared private policy',
+    decision: 'allow',
+    include: [
+      { email: { email: 'admin@example.com' } },
+      { ip: { ip: '203.0.113.10/32' } },
+      { email: { email: 'guest@example.com' } },
+    ],
+    require: [
+      { login_method: { id: 'google-idp-id' } },
+      { email: { email: 'required-only@example.com' } },
+    ],
+    exclude: [
+      { email: { email: 'blocked@example.com' } },
+    ],
+    session_duration: '24h',
+    approval_required: false,
+    isolation_required: false,
+    purpose_justification_required: false,
+    purpose_justification_prompt: null,
+    approval_groups: [],
+    mfa_config: null,
+    connection_rules: null,
+    ...overrides,
+  };
+}
+
+function cfOk(result) {
+  return Response.json({ success: true, errors: [], messages: [], result });
+}
+
+async function withMockFetch(cfHandler, fn) {
+  const realFetch = globalThis.fetch;
+  const cfCalls = [];
+  resetJwksCache();
+  globalThis.fetch = async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : input.url;
+    if (url === `${TEAM}/cdn-cgi/access/certs`) {
+      return Response.json({ keys: [mainKey.jwk] });
+    }
+    if (url.startsWith('https://api.cloudflare.com/')) {
+      const call = {
+        url,
+        method: init.method || 'GET',
+        headers: new Headers(init.headers),
+        body: init.body,
+        signal: init.signal,
+      };
+      cfCalls.push(call);
+      if (!cfHandler) throw new Error(`Unexpected Cloudflare API call: ${call.method} ${call.url}`);
+      return cfHandler(call, cfCalls.length);
+    }
+    throw new Error(`Unexpected external fetch: ${url}`);
+  };
+  try {
+    return await fn(cfCalls);
+  } finally {
+    globalThis.fetch = realFetch;
+    resetJwksCache();
+  }
+}
+
+function assertAdminHeaders(res) {
+  assert.equal(res.headers.get('Cache-Control'), 'no-store');
+  assert.equal(res.headers.get('X-Robots-Tag'), 'noindex');
+  assert.equal(res.headers.get('X-Frame-Options'), 'DENY');
+  assert.equal(res.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.equal(res.headers.get('Referrer-Policy'), 'no-referrer');
+}
+
+function assertNoTokenLeak(text) {
+  assert.ok(!text.includes(API_TOKEN), 'response body must not contain API token');
+}
+
+function assertNoSecretOrEmailLeak(text) {
+  assertNoTokenLeak(text);
+  assert.ok(!text.includes('@'), 'response body must not contain any email address');
+  assert.ok(!text.toLowerCase().includes('example.com'), 'response body must not contain email domain');
+}
+
+async function adminPost(path, body, { jwt = tokens.admin, csrf, origin = ORIGIN, contentType = 'application/json' } = {}) {
+  const headers = {};
+  if (jwt !== null) headers['Cf-Access-Jwt-Assertion'] = jwt;
+  if (origin !== null) headers['Origin'] = origin;
+  if (contentType !== null) headers['Content-Type'] = contentType;
+  if (csrf !== null) headers['X-CSRF-Token'] = csrf ?? await csrfTokenFor(jwt);
+  const req = new Request(`${ORIGIN}${path}`, {
+    method: 'POST',
+    headers,
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+  if (contentType === null) req.headers.delete('Content-Type');
+  return req;
+}
+
+test('admin auth: rejects missing JWT, private AUD, non-admin email, missing email, bad signature, wrong issuer, and expired JWT with 403 and no CF calls', async () => {
+  const { env, assetCalls } = baseEnv();
+  await withMockFetch(null, async (cfCalls) => {
+    const cases = [
+      ['no JWT (list)', new Request(`${ORIGIN}/admin/invitees/list`)],
+      ['no JWT (page)', new Request(`${ORIGIN}/admin/invitees`)],
+      ['no JWT (root /admin)', new Request(`${ORIGIN}/admin`)],
+      ['no JWT (POST add)', await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: null })],
+      ['no JWT (POST remove)', await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: 'guest@example.com' }, { jwt: null })],
+      ['private AUD JWT (list)', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } })],
+      ['private AUD JWT (POST add)', await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: tokens.privateAud })],
+      ['private AUD JWT (POST remove)', await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: 'guest@example.com' }, { jwt: tokens.privateAud })],
+      ['non-admin invitee email (list)', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.invitee } })],
+      ['non-admin invitee email (POST add)', await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: tokens.invitee })],
+      ['non-admin invitee email (POST remove)', await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: 'guest@example.com' }, { jwt: tokens.invitee })],
+      ['missing email claim', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.noEmail } })],
+      ['bad signature', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.badSig } })],
+      ['wrong issuer', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.wrongIss } })],
+      ['expired JWT', new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.expired } })],
+    ];
+    for (const [label, req] of cases) {
+      if (req.method === 'POST') {
+        assert.equal(req.headers.get('Origin'), ORIGIN, `${label}: test setup must include valid Origin`);
+        assert.equal(req.headers.get('Content-Type'), 'application/json', `${label}: test setup must include JSON Content-Type`);
+        assert.equal(
+          req.headers.get('X-CSRF-Token'),
+          await csrfTokenFor(req.headers.get('Cf-Access-Jwt-Assertion')),
+          `${label}: test setup must include matching CSRF token`,
+        );
+      }
+      const res = await worker.fetch(req, env);
+      assert.equal(res.status, 403, `${label}: expected 403`);
+      assertAdminHeaders(res);
+      assertNoTokenLeak(await res.text());
+    }
+    assert.equal(cfCalls.length, 0, 'rejected auth requests must never call Cloudflare API');
+    assert.equal(assetCalls(), 0, 'admin requests must never fall through to ASSETS');
+  });
+});
+
+test('admin auth: matches ADMIN_EMAIL case-insensitively with whitespace trimmed, via header or CF_Authorization cookie', async () => {
+  const { env } = baseEnv({ ADMIN_EMAIL: '  Admin@Example.com  ' });
+  await withMockFetch(() => cfOk(samplePolicy()), async (cfCalls) => {
+    const rHeader = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.adminMixed } }),
+      env,
+    );
+    assert.equal(rHeader.status, 200);
+    assertAdminHeaders(rHeader);
+
+    const rCookie = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees/list`, { headers: { Cookie: `other=1; CF_Authorization=${tokens.admin}` } }),
+      env,
+    );
+    assert.equal(rCookie.status, 200);
+    assertAdminHeaders(rCookie);
+    assert.equal(cfCalls.length, 2);
+  });
+});
+
+test('admin config: missing/blank required vars or ADMIN_ACCESS_AUD === ACCESS_AUD returns 503 without calling Cloudflare', async () => {
+  const required = ['ADMIN_ACCESS_AUD', 'ADMIN_EMAIL', 'CF_ACCOUNT_ID', 'TV_POLICY_ID', 'CF_ACCESS_API_TOKEN', 'ACCESS_TEAM_DOMAIN'];
+  await withMockFetch(null, async (cfCalls) => {
+    for (const key of required) {
+      for (const badVal of [undefined, '', '   ']) {
+        const { env } = baseEnv({ [key]: badVal });
+        const res = await worker.fetch(
+          new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+          env,
+        );
+        assert.equal(res.status, 503, `${key}=${JSON.stringify(badVal)} must return 503`);
+        assertAdminHeaders(res);
+        assertNoTokenLeak(await res.text());
+      }
+    }
+
+    for (const sameAud of [PRIVATE_AUD, `  ${PRIVATE_AUD}  `]) {
+      const { env } = baseEnv({ ADMIN_ACCESS_AUD: sameAud, ACCESS_AUD: ` ${PRIVATE_AUD} ` });
+      for (const req of [
+        new Request(`${ORIGIN}/admin/invitees`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } }),
+        new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } }),
+        await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: tokens.privateAud }),
+      ]) {
+        const res = await worker.fetch(req, env);
+        assert.equal(res.status, 503, 'ADMIN_ACCESS_AUD === ACCESS_AUD must return 503');
+        assertAdminHeaders(res);
+        assertNoTokenLeak(await res.text());
+      }
+    }
+    assert.equal(cfCalls.length, 0, '503 config errors must never call Cloudflare API');
+  });
+});
+
+test('GET /admin/invitees/list returns only include email rules with isAdmin flag and count', async () => {
+  const { env } = baseEnv();
+  const policy = samplePolicy({
+    include: [
+      { email: { email: '  ADMIN@Example.com  ' } },
+      { email_domain: { domain: 'example.com' } },
+      { ip: { ip: '203.0.113.10/32' } },
+      { email: { email: 'Friend@Example.COM' } },
+    ],
+  });
+  await withMockFetch(() => cfOk(policy), async (cfCalls) => {
+    const res = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(res.status, 200);
+    assertAdminHeaders(res);
+    const text = await res.text();
+    assertNoTokenLeak(text);
+    assert.deepEqual(JSON.parse(text), {
+      invitees: [
+        { email: 'admin@example.com', isAdmin: true },
+        { email: 'friend@example.com', isAdmin: false },
+      ],
+      count: 2,
+    });
+    assert.equal(cfCalls.length, 1);
+    assert.equal(cfCalls[0].method, 'GET');
+    assert.equal(cfCalls[0].url, POLICY_URL);
+    assert.equal(cfCalls[0].headers.get('Authorization'), `Bearer ${API_TOKEN}`);
+
+    const headRes = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees/list`, { method: 'HEAD', headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(headRes.status, 200);
+    assertAdminHeaders(headRes);
+    assert.equal(await headRes.text(), '');
+  });
+});
+
+test('POST /admin/invitees/add: GET then PUT to policy URL, preserves rules & writable fields, omits read-only & null fields, returns updated list', async () => {
+  const { env } = baseEnv();
+  const initial = samplePolicy();
+  await withMockFetch((call) => {
+    if (call.method === 'GET') return cfOk(initial);
+    if (call.method === 'PUT') {
+      const sent = JSON.parse(call.body);
+      return cfOk({ ...initial, ...sent, include: [...sent.include].reverse(), updated_at: '2025-03-01T00:00:00Z' });
+    }
+    throw new Error(`unexpected method ${call.method}`);
+  }, async (cfCalls) => {
+    // Obtain CSRF token from the rendered admin HTML page and verify it matches csrfTokenFor(jwt).
+    const pageRes = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(pageRes.status, 200);
+    const html = await pageRes.text();
+    const match = html.match(/const csrfToken = "([^"]+)";/);
+    assert.ok(match, 'HTML page must embed csrfToken');
+    const htmlCsrf = match[1];
+    assert.equal(htmlCsrf, await csrfTokenFor(tokens.admin));
+    assert.equal(cfCalls.length, 0, 'HTML page must not call Cloudflare API');
+
+    const res = await worker.fetch(
+      await adminPost('/admin/invitees/add', { email: '  New.User+1@Example.COM  ' }, {
+        csrf: htmlCsrf,
+        contentType: 'application/json; charset=utf-8',
+      }),
+      env,
+    );
+    assert.equal(res.status, 200);
+    assertAdminHeaders(res);
+    const text = await res.text();
+    assertNoTokenLeak(text);
+    // Response must reflect the upstream PUT response order, not the locally sent order.
+    assert.deepEqual(JSON.parse(text), {
+      invitees: [
+        { email: 'new.user+1@example.com', isAdmin: false },
+        { email: 'guest@example.com', isAdmin: false },
+        { email: 'admin@example.com', isAdmin: true },
+      ],
+      count: 3,
+    });
+
+    assert.equal(cfCalls.length, 2);
+    assert.equal(cfCalls[0].method, 'GET');
+    assert.equal(cfCalls[0].url, POLICY_URL);
+    assert.equal(cfCalls[0].headers.get('Authorization'), `Bearer ${API_TOKEN}`);
+
+    assert.equal(cfCalls[1].method, 'PUT');
+    assert.equal(cfCalls[1].url, POLICY_URL);
+    assert.equal(cfCalls[1].headers.get('Authorization'), `Bearer ${API_TOKEN}`);
+    assert.equal(cfCalls[1].headers.get('Content-Type'), 'application/json');
+
+    const putBody = JSON.parse(cfCalls[1].body);
+    assert.deepEqual(putBody.include, [
+      { email: { email: 'admin@example.com' } },
+      { ip: { ip: '203.0.113.10/32' } },
+      { email: { email: 'guest@example.com' } },
+      { email: { email: 'new.user+1@example.com' } },
+    ]);
+    assert.equal(putBody.name, initial.name);
+    assert.equal(putBody.decision, initial.decision);
+    assert.deepEqual(putBody.require, initial.require);
+    assert.deepEqual(putBody.exclude, initial.exclude);
+    assert.equal(putBody.session_duration, initial.session_duration);
+    assert.equal(putBody.approval_required, false);
+    assert.equal(putBody.isolation_required, false);
+    assert.equal(putBody.purpose_justification_required, false);
+    assert.deepEqual(putBody.approval_groups, []);
+
+    for (const readonlyField of ['id', 'created_at', 'updated_at', 'app_count', 'precedence', 'reusable']) {
+      assert.equal(Object.hasOwn(putBody, readonlyField), false, `PUT must omit read-only field ${readonlyField}`);
+    }
+    for (const nullField of ['purpose_justification_prompt', 'mfa_config', 'connection_rules']) {
+      assert.equal(Object.hasOwn(putBody, nullField), false, `PUT must omit null field ${nullField}`);
+    }
+  });
+});
+
+test('POST /admin/invitees/add: invalid email -> 400 (no API), duplicate -> 409 (no PUT), 50-email cap -> 409 (49->50 allowed)', async () => {
+  const { env } = baseEnv();
+
+  // Invalid email inputs must fail with 400 before calling Cloudflare API.
+  await withMockFetch(null, async (cfCalls) => {
+    const invalidBodies = [
+      {},
+      { email: '' },
+      { email: '   ' },
+      { email: 123 },
+      { email: null },
+      { email: 'not-an-email' },
+      { email: 'user@nodot' },
+      { email: '@example.com' },
+      { email: 'a..b@example.com' },
+      { email: 'a b@example.com' },
+      { email: '"quoted"@example.com' },
+      { email: `${'a'.repeat(245)}@example.com` },
+      '{not valid json',
+    ];
+    for (const body of invalidBodies) {
+      const res = await worker.fetch(await adminPost('/admin/invitees/add', body), env);
+      assert.equal(res.status, 400, `expected 400 for body ${JSON.stringify(body)}`);
+      assertAdminHeaders(res);
+      assertNoTokenLeak(await res.text());
+    }
+    assert.equal(cfCalls.length, 0, 'invalid email must not call Cloudflare API');
+  });
+
+  // Duplicate email (case-insensitive) -> 409 and no PUT.
+  await withMockFetch(() => cfOk(samplePolicy()), async (cfCalls) => {
+    const res = await worker.fetch(await adminPost('/admin/invitees/add', { email: '  GUEST@EXAMPLE.COM  ' }), env);
+    assert.equal(res.status, 409);
+    assertAdminHeaders(res);
+    assertNoTokenLeak(await res.text());
+    assert.equal(cfCalls.length, 1);
+    assert.equal(cfCalls[0].method, 'GET');
+  });
+
+  // 49 emails + non-email rule -> adding 50th succeeds; 50 emails -> adding 51st returns 409 without PUT.
+  const makeEmails = (n) => Array.from({ length: n }, (_, i) => ({ email: { email: `user${i}@example.com` } }));
+  const policy49 = samplePolicy({ include: [{ ip: { ip: '203.0.113.1/32' } }, ...makeEmails(49)] });
+  await withMockFetch((call) => {
+    if (call.method === 'GET') return cfOk(policy49);
+    return cfOk({ ...policy49, include: JSON.parse(call.body).include });
+  }, async (cfCalls) => {
+    const res = await worker.fetch(await adminPost('/admin/invitees/add', { email: 'user49@example.com' }), env);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.count, 50);
+    assert.equal(cfCalls.length, 2);
+    assert.equal(cfCalls[1].method, 'PUT');
+  });
+
+  const policy50 = samplePolicy({ include: makeEmails(50) });
+  await withMockFetch(() => cfOk(policy50), async (cfCalls) => {
+    const res = await worker.fetch(await adminPost('/admin/invitees/add', { email: 'user50@example.com' }), env);
+    assert.equal(res.status, 409);
+    assertAdminHeaders(res);
+    assertNoTokenLeak(await res.text());
+    assert.equal(cfCalls.length, 1);
+    assert.equal(cfCalls[0].method, 'GET');
+  });
+});
+
+test('POST /admin/invitees/remove: confirm mismatch -> 400, admin -> 409, not found -> 404, last email -> 409, valid remove -> PUT without target', async () => {
+  const { env } = baseEnv();
+
+  // Confirm mismatch, invalid email, and admin removal all reject before any Cloudflare API call.
+  await withMockFetch(null, async (cfCalls) => {
+    for (const [body, expected] of [
+      [{ email: 'guest@example.com', confirm: 'other@example.com' }, 400],
+      [{ email: 'guest@example.com' }, 400],
+      [{ email: 'bad-email', confirm: 'bad-email' }, 400],
+      [{ email: 'admin@example.com', confirm: 'admin@example.com' }, 409],
+      [{ email: 'ADMIN@EXAMPLE.COM', confirm: '  admin@example.com ' }, 409],
+    ]) {
+      const res = await worker.fetch(await adminPost('/admin/invitees/remove', body), env);
+      assert.equal(res.status, expected, `remove ${JSON.stringify(body)} -> ${expected}`);
+      assertAdminHeaders(res);
+      assertNoTokenLeak(await res.text());
+    }
+    assert.equal(cfCalls.length, 0, 'early remove validation must not call Cloudflare API');
+  });
+
+  // Not found in include (even if present in exclude) -> 404 and no PUT.
+  await withMockFetch(() => cfOk(samplePolicy()), async (cfCalls) => {
+    for (const target of ['missing@example.com', 'blocked@example.com']) {
+      const res = await worker.fetch(await adminPost('/admin/invitees/remove', { email: target, confirm: target }), env);
+      assert.equal(res.status, 404);
+      assertAdminHeaders(res);
+      assertNoTokenLeak(await res.text());
+    }
+    assert.equal(cfCalls.length, 2);
+    assert.ok(cfCalls.every((c) => c.method === 'GET'), 'not-found remove must never PUT');
+  });
+
+  // Deleting the last remaining email rule in include (even when non-email rules remain) -> 409 and no PUT.
+  const onlyOneEmailPolicy = samplePolicy({
+    include: [
+      { ip: { ip: '203.0.113.10/32' } },
+      { email: { email: 'only@example.com' } },
+    ],
+  });
+  await withMockFetch(() => cfOk(onlyOneEmailPolicy), async (cfCalls) => {
+    const res = await worker.fetch(
+      await adminPost('/admin/invitees/remove', { email: 'only@example.com', confirm: 'only@example.com' }),
+      env,
+    );
+    assert.equal(res.status, 409);
+    assertAdminHeaders(res);
+    assertNoTokenLeak(await res.text());
+    assert.equal(cfCalls.length, 1);
+    assert.equal(cfCalls[0].method, 'GET');
+  });
+
+  // Normal removal -> GET then PUT without target email, preserving all other rules and writable fields.
+  const initial = samplePolicy({
+    include: [
+      { email: { email: 'admin@example.com' } },
+      { ip: { ip: '203.0.113.10/32' } },
+      { email: { email: 'guest@example.com' } },
+      { email: { email: 'second@example.com' } },
+    ],
+  });
+  await withMockFetch((call) => {
+    if (call.method === 'GET') return cfOk(initial);
+    const sent = JSON.parse(call.body);
+    return cfOk({ ...initial, ...sent, include: [...sent.include].reverse() });
+  }, async (cfCalls) => {
+    const res = await worker.fetch(
+      await adminPost('/admin/invitees/remove', { email: 'guest@example.com', confirm: '  GUEST@Example.COM  ' }),
+      env,
+    );
+    assert.equal(res.status, 200);
+    assertAdminHeaders(res);
+    const data = await res.json();
+    // Response must reflect the upstream PUT response order, not the locally sent order.
+    assert.deepEqual(data, {
+      invitees: [
+        { email: 'second@example.com', isAdmin: false },
+        { email: 'admin@example.com', isAdmin: true },
+      ],
+      count: 2,
+    });
+    assert.equal(cfCalls.length, 2);
+    assert.equal(cfCalls[0].method, 'GET');
+    assert.equal(cfCalls[1].method, 'PUT');
+    assert.equal(cfCalls[1].url, POLICY_URL);
+    assert.equal(cfCalls[1].headers.get('Authorization'), `Bearer ${API_TOKEN}`);
+    const putBody = JSON.parse(cfCalls[1].body);
+    assert.deepEqual(putBody.include, [
+      { email: { email: 'admin@example.com' } },
+      { ip: { ip: '203.0.113.10/32' } },
+      { email: { email: 'second@example.com' } },
+    ]);
+    assert.deepEqual(putBody.require, initial.require);
+    assert.deepEqual(putBody.exclude, initial.exclude);
+    assert.equal(putBody.name, initial.name);
+    assert.equal(putBody.decision, initial.decision);
+    assert.equal(Object.hasOwn(putBody, 'id'), false);
+    assert.equal(Object.hasOwn(putBody, 'mfa_config'), false);
+  });
+});
+
+test('CSRF protection: missing/cross-origin Origin, non-JSON Content-Type, missing/wrong/other-JWT X-CSRF-Token -> 403 without calling API', async () => {
+  const { env } = baseEnv();
+  const otherJwtCsrf = await csrfTokenFor(tokens.adminOtherSession);
+  await withMockFetch(null, async (cfCalls) => {
+    for (const path of ['/admin/invitees/add', '/admin/invitees/remove']) {
+      const payload = path.endsWith('/add')
+        ? { email: 'new@example.com' }
+        : { email: 'guest@example.com', confirm: 'guest@example.com' };
+      const missingContentTypeReq = await adminPost(path, payload, { contentType: null });
+      assert.equal(missingContentTypeReq.headers.has('Content-Type'), false, `${path}: Content-Type header must be absent`);
+      assert.equal(missingContentTypeReq.headers.get('Content-Type'), null);
+      const badRequests = [
+        ['missing Origin', await adminPost(path, payload, { origin: null })],
+        ['cross-site Origin', await adminPost(path, payload, { origin: 'https://evil.example' })],
+        ['wrong scheme Origin', await adminPost(path, payload, { origin: 'http://tv.example' })],
+        ['wrong port Origin', await adminPost(path, payload, { origin: 'https://tv.example:8443' })],
+        ['missing Content-Type', missingContentTypeReq],
+        ['text/plain Content-Type', await adminPost(path, payload, { contentType: 'text/plain' })],
+        ['form Content-Type', await adminPost(path, payload, { contentType: 'application/x-www-form-urlencoded' })],
+        ['missing X-CSRF-Token', await adminPost(path, payload, { csrf: null })],
+        ['wrong X-CSRF-Token', await adminPost(path, payload, { csrf: 'not-valid-csrf' })],
+        ['CSRF token from another JWT', await adminPost(path, payload, { csrf: otherJwtCsrf })],
+      ];
+      for (const [label, req] of badRequests) {
+        const res = await worker.fetch(req, env);
+        assert.equal(res.status, 403, `${path} ${label}: expected 403`);
+        assertAdminHeaders(res);
+        assertNoTokenLeak(await res.text());
+      }
+    }
+    assert.equal(cfCalls.length, 0, 'CSRF-rejected POSTs must never call Cloudflare API');
+  });
+});
+
+test('Cloudflare API failures (GET and PUT): non-2xx, success:false, malformed structure, network throw, and timeout -> 502 with no token or email leak', async () => {
+  const { env } = baseEnv();
+  const leakPayload = `token=${API_TOKEN} private=secret@example.com`;
+  const failureHandlers = [
+    ['HTTP 500 with valid success:true policy', () => Response.json({ success: true, errors: [], messages: [leakPayload], result: samplePolicy() }, { status: 500 })],
+    ['HTTP 500', () => new Response(leakPayload, { status: 500 })],
+    ['HTTP 401', () => Response.json({ success: false, errors: [{ message: leakPayload }] }, { status: 401 })],
+    ['success:false with 200', () => Response.json({ success: false, errors: [{ message: leakPayload }], result: samplePolicy() })],
+    ['non-JSON body', () => new Response(`<html>${leakPayload}</html>`, { status: 200, headers: { 'Content-Type': 'text/html' } })],
+    ['null result', () => Response.json({ success: true, result: null })],
+    ['empty policy name', () => cfOk(samplePolicy({ name: '' }))],
+    ['non-allow decision', () => cfOk(samplePolicy({ decision: 'deny' }))],
+    ['non-array include', () => cfOk(samplePolicy({ include: 'bad' }))],
+    ['invalid empty email rule', () => cfOk(samplePolicy({ include: [{ email: { email: '' } }] }))],
+    ['invalid multi-key rule', () => cfOk(samplePolicy({ include: [{ email: { email: 'admin@example.com' }, ip: { ip: '203.0.113.1/32' } }] }))],
+    ['network error', () => { throw new Error(`connect ECONNRESET ${leakPayload}`); }],
+    ['timeout error', () => { throw new DOMException(`timeout ${leakPayload}`, 'TimeoutError'); }],
+  ];
+
+  // GET failures on /admin/invitees/list
+  for (const [label, handler] of failureHandlers) {
+    await withMockFetch(handler, async () => {
+      const res = await worker.fetch(
+        new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+        env,
+      );
+      assert.equal(res.status, 502, `GET ${label}: expected 502`);
+      assertAdminHeaders(res);
+      assertNoSecretOrEmailLeak(await res.text());
+    });
+  }
+
+  // PUT failures on /admin/invitees/add (GET succeeds, PUT fails)
+  for (const [label, handler] of failureHandlers) {
+    await withMockFetch((call) => {
+      if (call.method === 'GET') return cfOk(samplePolicy());
+      return handler(call);
+    }, async (cfCalls) => {
+      const res = await worker.fetch(await adminPost('/admin/invitees/add', { email: 'new@example.com' }), env);
+      assert.equal(res.status, 502, `PUT ${label}: expected 502`);
+      assertAdminHeaders(res);
+      assertNoSecretOrEmailLeak(await res.text());
+      assert.equal(cfCalls.length, 2);
+      assert.equal(cfCalls[1].method, 'PUT');
+    });
+  }
+
+  // Controlled AbortSignal timeout propagation on hanging fetch
+  const realTimeout = AbortSignal.timeout;
+  const controller = new AbortController();
+  let requestedTimeoutMs = null;
+  let seenSignal = null;
+  let abortEventFired = false;
+  AbortSignal.timeout = (ms) => {
+    requestedTimeoutMs = ms;
+    return controller.signal;
+  };
+  try {
+    await withMockFetch((call) => new Promise((_resolve, reject) => {
+      seenSignal = call.signal;
+      if (call.signal === controller.signal) {
+        call.signal.addEventListener('abort', () => {
+          abortEventFired = true;
+          reject(call.signal.reason);
+        }, { once: true });
+        queueMicrotask(() => controller.abort(new DOMException(`timeout ${leakPayload}`, 'TimeoutError')));
+      } else {
+        reject(new Error('unexpected or missing AbortSignal'));
+      }
+    }), async (cfCalls) => {
+      const res = await worker.fetch(
+        new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+        env,
+      );
+      assert.equal(res.status, 502);
+      assertAdminHeaders(res);
+      assertNoSecretOrEmailLeak(await res.text());
+      assert.equal(cfCalls.length, 1);
+      assert.ok(typeof requestedTimeoutMs === 'number' && requestedTimeoutMs > 0, 'must configure a positive timeout');
+      assert.strictEqual(seenSignal, controller.signal, 'requestPolicy must pass the signal from AbortSignal.timeout to fetch');
+      assert.equal(abortEventFired, true, 'abort event must fire on the signal passed to fetch');
+      assert.equal(controller.signal.aborted, true, 'AbortController signal must be aborted');
+    });
+  } finally {
+    AbortSignal.timeout = realTimeout;
+  }
+});
+
+test('admin HTML page CSP/headers, unknown admin paths (404), and unsupported HTTP methods (405)', async () => {
+  const { env } = baseEnv();
+  await withMockFetch(null, async (cfCalls) => {
+    const r1 = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(r1.status, 200);
+    assertAdminHeaders(r1);
+    assert.ok((r1.headers.get('Content-Type') || '').startsWith('text/html'));
+    const csp1 = r1.headers.get('Content-Security-Policy') || '';
+    const nonceMatch1 = csp1.match(/script-src 'nonce-([a-f0-9]+)'/);
+    assert.ok(nonceMatch1, 'CSP must include script-src nonce');
+    assert.ok(csp1.includes(`style-src 'nonce-${nonceMatch1[1]}'`), 'CSP must include matching style-src nonce');
+    assert.ok(csp1.includes("default-src 'none'"));
+    assert.ok(csp1.includes("frame-ancestors 'none'"));
+    assert.ok(csp1.includes("form-action 'none'"));
+    assert.ok(csp1.includes("base-uri 'none'"));
+    assert.ok(csp1.includes("connect-src 'self'"));
+
+    const html1 = await r1.text();
+    assert.ok(html1.includes(`<style nonce="${nonceMatch1[1]}">`));
+    assert.ok(html1.includes(`<script nonce="${nonceMatch1[1]}">`));
+    assertNoSecretOrEmailLeak(html1);
+
+    const r2 = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    const nonceMatch2 = (r2.headers.get('Content-Security-Policy') || '').match(/script-src 'nonce-([a-f0-9]+)'/);
+    assert.ok(nonceMatch2 && nonceMatch2[1] !== nonceMatch1[1], 'CSP nonce should be fresh per request');
+
+    const headPage = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees`, { method: 'HEAD', headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(headPage.status, 200);
+    assertAdminHeaders(headPage);
+    assert.ok(headPage.headers.get('Content-Security-Policy'));
+    assert.equal(await headPage.text(), '');
+
+    // Unsupported methods -> 405
+    const methodCases = [
+      [new Request(`${ORIGIN}/admin/invitees/list`, { method: 'PUT', headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }), 'GET, HEAD'],
+      [new Request(`${ORIGIN}/admin/invitees/add`, { method: 'DELETE', headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }), 'POST'],
+      [new Request(`${ORIGIN}/admin/invitees`, { method: 'PATCH', headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }), 'GET, HEAD'],
+      [new Request(`${ORIGIN}/admin/invitees/add`, { method: 'GET', headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }), 'POST'],
+      [new Request(`${ORIGIN}/admin/invitees/remove`, { method: 'GET', headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }), 'POST'],
+      [await adminPost('/admin/invitees/list', {}), 'GET, HEAD'],
+      [await adminPost('/admin/invitees', {}), 'GET, HEAD'],
+    ];
+    for (const [req, expectedAllow] of methodCases) {
+      const res = await worker.fetch(req, env);
+      assert.equal(res.status, 405, `${req.method} ${new URL(req.url).pathname}: expected 405`);
+      assert.equal(res.headers.get('Allow'), expectedAllow);
+      assertAdminHeaders(res);
+    }
+
+    // Unknown /admin paths -> 404
+    for (const path of ['/admin', '/admin/nonexistent']) {
+      const res = await worker.fetch(
+        new Request(`${ORIGIN}${path}`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+        env,
+      );
+      assert.equal(res.status, 404, `GET ${path}: expected 404`);
+      assertAdminHeaders(res);
+    }
+
+    assert.equal(cfCalls.length, 0);
+  });
+});
+
+test('regression: /private/* rejects admin-AUD JWT and accepts private-AUD JWT; public paths remain accessible', async () => {
+  const { env, assetCalls } = baseEnv();
+  await withMockFetch(null, async (cfCalls) => {
+    const adminOnPrivate = await worker.fetch(
+      new Request(`${ORIGIN}/private/data/index.json`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(adminOnPrivate.status, 403, 'admin-AUD JWT must not access /private/*');
+    assert.equal(assetCalls(), 0);
+
+    const privOk = await worker.fetch(
+      new Request(`${ORIGIN}/private/data/index.json`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } }),
+      env,
+    );
+    assert.equal(privOk.status, 200);
+    assert.equal(await privOk.text(), 'public-asset');
+    assert.equal(privOk.headers.get('Cache-Control'), 'private, max-age=3600');
+    assert.equal(privOk.headers.get('X-Robots-Tag'), 'noindex');
+    assert.equal(assetCalls(), 1);
+
+    const pub = await worker.fetch(new Request(`${ORIGIN}/`), env);
+    assert.equal(pub.status, 200);
+    assert.equal(await pub.text(), 'public-asset');
+    assert.equal(assetCalls(), 2);
+
+    assert.equal(cfCalls.length, 0);
+  });
+});
+
+test('invitees helpers: listInvitees, applyAdd, applyRemove, buildPolicyUpdate, csrfTokenFor', async () => {
+  const include = [{ email: { email: 'admin@example.com' } }, { ip: { ip: '203.0.113.10/32' } }];
+  const added = applyAdd(include, '  User@Example.COM ');
+  assert.equal(include.length, 2, 'applyAdd must not mutate input');
+  assert.deepEqual(added, [...include, { email: { email: 'user@example.com' } }]);
+
+  const removed = applyRemove(added, 'user@example.com', 'USER@example.com', 'admin@example.com');
+  assert.deepEqual(removed, include);
+  assert.deepEqual(listInvitees(added, 'ADMIN@example.com'), {
+    invitees: [
+      { email: 'admin@example.com', isAdmin: true },
+      { email: 'user@example.com', isAdmin: false },
+    ],
+    count: 2,
+  });
+
+  const policy = samplePolicy({
+    approval_required: false,
+    purpose_justification_prompt: '',
+    mfa_config: null,
+    connection_rules: undefined,
+  });
+  const update = buildPolicyUpdate(policy, added);
+  assert.equal(update.approval_required, false);
+  assert.equal(update.purpose_justification_prompt, '');
+  assert.equal(Object.hasOwn(update, 'mfa_config'), false);
+  assert.equal(Object.hasOwn(update, 'connection_rules'), false);
+  assert.equal(Object.hasOwn(update, 'id'), false);
+  assert.equal(Object.hasOwn(update, 'app_count'), false);
+
+  const t1 = await csrfTokenFor('jwt-one');
+  const t2 = await csrfTokenFor('jwt-two');
+  assert.match(t1, /^[A-Za-z0-9_-]+$/);
+  assert.equal(t1, await csrfTokenFor('jwt-one'));
+  assert.notEqual(t1, t2);
+});
+
+exec
+/bin/bash -lc "rg -n 'ADMIN_ACCESS_AUD|"'^3'"\\.' docs/INVITEE-ADMIN.md" in /workspace/tvshows-work/wt-invitees
+exec
+/bin/bash -lc "rg -n 'sole invitee|"'^`npm test'"' AGENTS.md" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+17:3. 将新应用的 Application Audience (AUD) 填入 `wrangler.jsonc` 生产 vars 的 `ADMIN_ACCESS_AUD`，确认它与私有应用的 `ACCESS_AUD` 不同。核对 `CF_ACCOUNT_ID` 和 `TV_POLICY_ID` 指向共享的私有内容策略。保留预览环境的配置。
+
+ succeeded in 0ms:
+7:- `/private/*` is protected twice: the Cloudflare Access apps "TV study private" (production) and "TV study private (preview)" share the reusable allow policy "TV study: Alan + Linh via Google", and `src/worker.js` re-verifies the Access JWT (`ACCESS_AUD` per environment). The policy's email rules are the sole invitee list. Alan manages invitees through `/admin/invitees`. Agents may change the list only at Alan's explicit request. Never set `workers_dev` or `preview_urls` to true or delete Access apps.
+56:`npm test` (catalog/routes, short and long curricula incl. 8/12/17/22/23/30/42/46/48-episode show plans, SRS, Worker JWT guard + `/private/me.json`, i18n/prefs, legacy subtitle parser, `tests/python/*` pipeline unit tests incl. offline SubDL fixtures, the stubbed-LLM zh/yue/vi ASR proofread, Vietnamese auto-caption dedupe and diacritic-exact matching and the yue ASR post-processing/jyutping/alignment helpers, `scripts/check-no-private.sh`). After a preview or production deploy: anonymous GET `/` must be 200; anonymous GET `/private/data/index.json` must redirect (302) to `alaninsights.cloudflareaccess.com`. If you cannot log in as the owner, confirm a sample SRT and clip exist under `site/private/` (the tree that wrangler uploads).
+
+exec
+/bin/bash -lc "sed -n '248,395p' tests/admin-invitees.test.js && cat package.json" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+  await withMockFetch(null, async (cfCalls) => {
+    for (const key of required) {
+      for (const badVal of [undefined, '', '   ']) {
+        const { env } = baseEnv({ [key]: badVal });
+        const res = await worker.fetch(
+          new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+          env,
+        );
+        assert.equal(res.status, 503, `${key}=${JSON.stringify(badVal)} must return 503`);
+        assertAdminHeaders(res);
+        assertNoTokenLeak(await res.text());
+      }
+    }
+
+    for (const sameAud of [PRIVATE_AUD, `  ${PRIVATE_AUD}  `]) {
+      const { env } = baseEnv({ ADMIN_ACCESS_AUD: sameAud, ACCESS_AUD: ` ${PRIVATE_AUD} ` });
+      for (const req of [
+        new Request(`${ORIGIN}/admin/invitees`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } }),
+        new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.privateAud } }),
+        await adminPost('/admin/invitees/add', { email: 'new@example.com' }, { jwt: tokens.privateAud }),
+      ]) {
+        const res = await worker.fetch(req, env);
+        assert.equal(res.status, 503, 'ADMIN_ACCESS_AUD === ACCESS_AUD must return 503');
+        assertAdminHeaders(res);
+        assertNoTokenLeak(await res.text());
+      }
+    }
+    assert.equal(cfCalls.length, 0, '503 config errors must never call Cloudflare API');
+  });
+});
+
+test('GET /admin/invitees/list returns only include email rules with isAdmin flag and count', async () => {
+  const { env } = baseEnv();
+  const policy = samplePolicy({
+    include: [
+      { email: { email: '  ADMIN@Example.com  ' } },
+      { email_domain: { domain: 'example.com' } },
+      { ip: { ip: '203.0.113.10/32' } },
+      { email: { email: 'Friend@Example.COM' } },
+    ],
+  });
+  await withMockFetch(() => cfOk(policy), async (cfCalls) => {
+    const res = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees/list`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(res.status, 200);
+    assertAdminHeaders(res);
+    const text = await res.text();
+    assertNoTokenLeak(text);
+    assert.deepEqual(JSON.parse(text), {
+      invitees: [
+        { email: 'admin@example.com', isAdmin: true },
+        { email: 'friend@example.com', isAdmin: false },
+      ],
+      count: 2,
+    });
+    assert.equal(cfCalls.length, 1);
+    assert.equal(cfCalls[0].method, 'GET');
+    assert.equal(cfCalls[0].url, POLICY_URL);
+    assert.equal(cfCalls[0].headers.get('Authorization'), `Bearer ${API_TOKEN}`);
+
+    const headRes = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees/list`, { method: 'HEAD', headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(headRes.status, 200);
+    assertAdminHeaders(headRes);
+    assert.equal(await headRes.text(), '');
+  });
+});
+
+test('POST /admin/invitees/add: GET then PUT to policy URL, preserves rules & writable fields, omits read-only & null fields, returns updated list', async () => {
+  const { env } = baseEnv();
+  const initial = samplePolicy();
+  await withMockFetch((call) => {
+    if (call.method === 'GET') return cfOk(initial);
+    if (call.method === 'PUT') {
+      const sent = JSON.parse(call.body);
+      return cfOk({ ...initial, ...sent, include: [...sent.include].reverse(), updated_at: '2025-03-01T00:00:00Z' });
+    }
+    throw new Error(`unexpected method ${call.method}`);
+  }, async (cfCalls) => {
+    // Obtain CSRF token from the rendered admin HTML page and verify it matches csrfTokenFor(jwt).
+    const pageRes = await worker.fetch(
+      new Request(`${ORIGIN}/admin/invitees`, { headers: { 'Cf-Access-Jwt-Assertion': tokens.admin } }),
+      env,
+    );
+    assert.equal(pageRes.status, 200);
+    const html = await pageRes.text();
+    const match = html.match(/const csrfToken = "([^"]+)";/);
+    assert.ok(match, 'HTML page must embed csrfToken');
+    const htmlCsrf = match[1];
+    assert.equal(htmlCsrf, await csrfTokenFor(tokens.admin));
+    assert.equal(cfCalls.length, 0, 'HTML page must not call Cloudflare API');
+
+    const res = await worker.fetch(
+      await adminPost('/admin/invitees/add', { email: '  New.User+1@Example.COM  ' }, {
+        csrf: htmlCsrf,
+        contentType: 'application/json; charset=utf-8',
+      }),
+      env,
+    );
+    assert.equal(res.status, 200);
+    assertAdminHeaders(res);
+    const text = await res.text();
+    assertNoTokenLeak(text);
+    // Response must reflect the upstream PUT response order, not the locally sent order.
+    assert.deepEqual(JSON.parse(text), {
+      invitees: [
+        { email: 'new.user+1@example.com', isAdmin: false },
+        { email: 'guest@example.com', isAdmin: false },
+        { email: 'admin@example.com', isAdmin: true },
+      ],
+      count: 3,
+    });
+
+    assert.equal(cfCalls.length, 2);
+    assert.equal(cfCalls[0].method, 'GET');
+    assert.equal(cfCalls[0].url, POLICY_URL);
+    assert.equal(cfCalls[0].headers.get('Authorization'), `Bearer ${API_TOKEN}`);
+
+    assert.equal(cfCalls[1].method, 'PUT');
+    assert.equal(cfCalls[1].url, POLICY_URL);
+    assert.equal(cfCalls[1].headers.get('Authorization'), `Bearer ${API_TOKEN}`);
+    assert.equal(cfCalls[1].headers.get('Content-Type'), 'application/json');
+
+    const putBody = JSON.parse(cfCalls[1].body);
+    assert.deepEqual(putBody.include, [
+      { email: { email: 'admin@example.com' } },
+      { ip: { ip: '203.0.113.10/32' } },
+      { email: { email: 'guest@example.com' } },
+      { email: { email: 'new.user+1@example.com' } },
+    ]);
+    assert.equal(putBody.name, initial.name);
+    assert.equal(putBody.decision, initial.decision);
+    assert.deepEqual(putBody.require, initial.require);
+    assert.deepEqual(putBody.exclude, initial.exclude);
+    assert.equal(putBody.session_duration, initial.session_duration);
+    assert.equal(putBody.approval_required, false);
+    assert.equal(putBody.isolation_required, false);
+    assert.equal(putBody.purpose_justification_required, false);
+    assert.deepEqual(putBody.approval_groups, []);
+
+    for (const readonlyField of ['id', 'created_at', 'updated_at', 'app_count', 'precedence', 'reusable']) {
+      assert.equal(Object.hasOwn(putBody, readonlyField), false, `PUT must omit read-only field ${readonlyField}`);
+    }
+    for (const nullField of ['purpose_justification_prompt', 'mfa_config', 'connection_rules']) {
+{
+  "name": "language-learning-with-tv-shows",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "preview": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.167.0"
+  }
+}
+
+exec
+/bin/bash -lc "sed -n '395,420p' tests/admin-invitees.test.js
+rg -n 'check-no-private|python3' tests --glob '*.js'" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+    for (const nullField of ['purpose_justification_prompt', 'mfa_config', 'connection_rules']) {
+      assert.equal(Object.hasOwn(putBody, nullField), false, `PUT must omit null field ${nullField}`);
+    }
+  });
+});
+
+test('POST /admin/invitees/add: invalid email -> 400 (no API), duplicate -> 409 (no PUT), 50-email cap -> 409 (49->50 allowed)', async () => {
+  const { env } = baseEnv();
+
+  // Invalid email inputs must fail with 400 before calling Cloudflare API.
+  await withMockFetch(null, async (cfCalls) => {
+    const invalidBodies = [
+      {},
+      { email: '' },
+      { email: '   ' },
+      { email: 123 },
+      { email: null },
+      { email: 'not-an-email' },
+      { email: 'user@nodot' },
+      { email: '@example.com' },
+      { email: 'a..b@example.com' },
+      { email: 'a b@example.com' },
+      { email: '"quoted"@example.com' },
+      { email: `${'a'.repeat(245)}@example.com` },
+      '{not valid json',
+    ];
+tests/no-private.test.js:8:test('scripts/check-no-private.sh passes (no SRT/audio/site/private/emails in Git)', (t) => {
+tests/no-private.test.js:10:  const r = spawnSync('bash', ['scripts/check-no-private.sh'], { encoding: 'utf8' });
+tests/no-private.test.js:15:  const cwd = mkdtempSync(join(tmpdir(), 'check-no-private-'));
+tests/no-private.test.js:18:  const script = resolve('scripts/check-no-private.sh');
+tests/no-private.test.js:47:  const cwd = mkdtempSync(join(tmpdir(), 'check-no-private-'));
+tests/no-private.test.js:50:  const script = resolve('scripts/check-no-private.sh');
+tests/pipeline-python.test.js:7:// Prefers the pipeline venv (has pypinyin); falls back to python3 (alignment test then skips).
+tests/pipeline-python.test.js:10:  const py = existsSync(VENV) ? VENV : 'python3';
+tests/pipeline-python.test.js:11:  if (spawnSync(py, ['--version']).status !== 0) return t.skip('no python3');
+
+exec
+/bin/bash -lc "python3 - <<'PY'
+from pathlib import Path
+p=Path('src/invitees.js')
+s=p.read_text().replace('const email = validatedEmail(value);\\n  if (normalizeEmail(confirm)', 'const email = normalizeEmail(value);\\n  if ("'!email || email.length > 254) throw new InviteeError(400, "invalid_email", "请输入有效邮箱。");'"\\n  if (normalizeEmail(confirm)')
+a=s.index('// PUT replaces')
+b=s.index('const isObject',a)
+s=s[:a]+'''// PUT replaces the policy, including fields introduced after this Worker was deployed.
+const READ_ONLY = new Set([\"id\", \"uid\", \"created_at\", \"updated_at\", \"app_count\", \"reusable\", \"precedence\"]);
+
+export function buildPolicyUpdate(policy, include) {
+  const fields = Object.entries(policy).filter(([key, value]) => "'!READ_ONLY.has(key) && value != null);
+  return { ...Object.fromEntries(fields), include };
+}
+
+'"'''+s[b:]
+p.write_text(s.replace('redirect: \"error\"', 'redirect: \"manual\"').replace('if ("'!res.ok)'"', 'if (res.type === \"opaqueredirect\" || res.status === 0 || (res.status >= 300 && res.status < 400) || "'!res.ok)'"'))
+p=Path('src/worker.js')
+s=p.read_text().replace('const adminMethods = new Map([','const adminMethods = new Map([\\n  [\"/admin\", \"GET, HEAD\"], [\"/admin/\", \"GET, HEAD\"],').replace('  if (url.pathname === \"/admin/invitees\") {','''  if (url.pathname === \"/admin\" || url.pathname === \"/admin/\") {
+    return new Response(null, { status: 302, headers: { ...adminHeaders, Location: \"/admin/invitees\" } });
+  }
+  if (url.pathname === \"/admin/invitees/list\" && method === \"HEAD\") {
+    return new Response(null, { headers: { ...adminHeaders, \"Content-Type\": \"application/json\" } });
+  }
+  if (url.pathname === \"/admin/invitees\") {''')
+p.write_text(s)
+p=Path('docs/INVITEE-ADMIN.md')
+p.write_text(p.read_text().replace('核对 "'`CF_ACCOUNT_ID`'"','AUD 是公开标识。必须通过 PR 提交这项 "'`wrangler.jsonc` 变更，合并到 `main` 后再部署。若只在本地填写，下次从 `main` 部署时会将它重置为空，管理入口会返回 503。核对 `CF_ACCOUNT_ID`'"',1))
+p=Path('AGENTS.md')
+p.write_text(p.read_text().replace(\"Alan manages invitees through "'`/admin/invitees`. Agents may change the list only at Alan'"'s explicit request.\", \"Only Alan may add or remove invitee emails through "'`/admin/invitees`, or explicitly request those changes. Never broaden the shared Access policy. Never add non-email include rules (everyone, domains, groups, IPs, etc.) or relax require/exclude rules.").replace('"'Worker JWT guard + "'`/private/me.json`,'"','Worker JWT guard + "'`/private/me.json`, invitee administration (`tests/admin-invitees.test.js`),'"').replace('If you cannot log in','An anonymous GET to "'`/admin/invitees` must return 503 on preview and redirect to the Access login on production. If you cannot log in'"'))
+PY" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+exec
+/bin/bash -lc "python3 - <<'PY'
+from pathlib import Path
+p=Path('tests/admin-invitees.test.js')
+s=p.read_text().replace('    id: POLICY_ID,','    id: POLICY_ID,\\n    uid: POLICY_ID,\\n    future_field: \\'x\\',').replace('        signal: init.signal,','        signal: init.signal,\\n        redirect: init.redirect,\\n        cache: init.cache,').replace(\"      ['no JWT (POST add)'\",\"      ['no JWT (root /admin/)', new Request("'`${ORIGIN}/admin/`)],'"\\n      ['no JWT (POST add)'\")
+s=s.replace(\"    for (const sameAud\",'''    const preview = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: PRIVATE_AUD, ASSETS: baseEnv().env.ASSETS };
+    for (const path of ['/admin', '/admin/', '/admin/invitees']) {
+      const res = await worker.fetch(new Request(ORIGIN + path), preview);
+      assert.equal(res.status, 503);
+      assertAdminHeaders(res);
+      assertNoSecretOrEmailLeak(await res.text());
+    }
+
+    for (const sameAud''')
+s=s.replace(\"    assert.equal(await headRes.text(), '');\",\"    assert.equal(await headRes.text(), '');\\n    assert.deepEqual([...headRes.headers], [...res.headers]);\\n    assert.equal(cfCalls.length, 1, 'HEAD must not fetch the policy');\")
+s=s.replace(\"    assert.equal(cfCalls[1].headers.get('Content-Type'), 'application/json');\",\"\"\"    assert.equal(cfCalls[1].headers.get('Content-Type'), 'application/json');
+    for (const call of cfCalls) {
+      assert.equal(call.redirect, 'manual', call.method);
+      assert.equal(call.cache, 'no-store', call.method);
+    }\"\"\")
+s=s.replace(\"    for (const readonlyField of ['id',\",\"    assert.equal(putBody.future_field, 'x');\\n    for (const readonlyField of ['id', 'uid',\")
+s=s.replace(\"      { email: 'not-an-email' },\",\"      { email: 'not-an-email' },\\n      { email: 'user"'!tag@example.com'"' },\")
+s=s.replace(\"      [{ email: 'bad-email', confirm: 'bad-email' }, 400],\",\"      [{ email: '   ', confirm: '   ' }, 400],\\n      [{ email: 123, confirm: 123 }, 400],\\n      [{ email: 'a'.repeat(255), confirm: 'a'.repeat(255) }, 400],\")
+s=s.replace(\"['missing@example.com', 'blocked@example.com']\", \"['missing@example.com', 'blocked@example.com', 'bad-email']\").replace(\"assert.equal(cfCalls.length, 2);\\n    assert.ok(cfCalls.every\", \"assert.equal(cfCalls.length, 3);\\n    assert.ok(cfCalls.every\")
+a=s.index(\"test('CSRF protection\")
+s=s[:a]+'''test('remove accepts an existing address outside the add-email syntax', async () => {
+  const { env } = baseEnv();
+  const original = samplePolicy();
+  const include = [...original.include, { email: { email: 'User"'!Tag@example.com'"' } }];
+  await withMockFetch((call) => cfOk(call.method === 'GET' ? { ...original, include } : JSON.parse(call.body)), async (calls) => {
+    const res = await worker.fetch(await adminPost('/admin/invitees/remove', {
+      email: '  user"'!tag@example.com '"', confirm: 'USER"'!TAG@example.com'"',
+    }), env);
+    assert.equal(res.status, 200);
+    assert.deepEqual(calls.map((call) => call.method), ['GET', 'PUT']);
+    assert.deepEqual(JSON.parse(calls[1].body).include, original.include);
+  });
+});
+
+'''+s[a:]
+s=s.replace(\"    ['HTTP 500 with valid\", \"\"\"    ['HTTP 302 with Location', () => new Response(leakPayload, {
+      status: 302, headers: { Location: 'https://example.com/secret@example.com' },
+    })],
+    ['opaque redirect', () => ({ type: 'opaqueredirect', status: 0, ok: false })],
+    ['status zero', () => Response.error()],
+    ['HTTP 500 with valid\"\"\")
+s=s.replace(\"expected 502"'`);'"\\n      assertAdminHeaders\", \"expected 502"'`);'"\\n      assert.equal(res.headers.has('Location'), false);\\n      assertNoSecretOrEmailLeak(JSON.stringify([...res.headers]));\\n      assertAdminHeaders\")
+s=s.replace(\"    assertNoSecretOrEmailLeak(html1);\",\"    assertNoSecretOrEmailLeak(html1);\\n    assert.doesNotMatch(html1, /innerHTML/i);\")
+s=s.replace(\"    // Unknown /admin paths -> 404\",\"\"\"    for (const path of ['/admin', '/admin/']) {
+      for (const method of ['GET', 'HEAD']) {
+        const res = await worker.fetch(new Request(ORIGIN + path, {
+          method, headers: { 'Cf-Access-Jwt-Assertion': tokens.admin },
+        }), env);
+        assert.equal(res.status, 302);
+        assert.equal(res.headers.get('Location'), '/admin/invitees');
+        assertAdminHeaders(res);
+      }
+    }
+
+    // Unknown /admin paths -> 404\"\"\").replace(\"['/admin', '/admin/nonexistent']\", \"['/admin/unknown', '/admin/nonexistent']\")
+p.write_text(s)
+PY
+git diff --check" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+codex
+Worker、路由和文档已修改。旧测试中有两处预期与新要求冲突：已将 `bad-email` 的删除用例移到“查无此项 → 404”，并为 `/admin` 的新跳转单独加了断言。现在运行完整测试和私有内容检查。
+exec
+/bin/bash -lc 'bash scripts/check-no-private.sh' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+check-no-private: ok (150 files)
+
+exec
+/bin/bash -lc 'set -o pipefail
+PYTHONDONTWRITEBYTECODE=1 npm test 2>&1 | tail -75' in /workspace/tvshows-work/wt-invitees
+ succeeded in 2350ms:
+
+> test
+> node --test
+
+✔ tests/admin-invitees.test.js (332.474399ms)
+✔ tests/catalog.test.js (76.027154ms)
+✔ tests/curriculum.test.js (65.551421ms)
+✔ tests/i18n-prefs.test.js (133.00055ms)
+✔ tests/import-subtitles.test.js (64.317847ms)
+✔ tests/no-private.test.js (394.723372ms)
+✔ tests/pipeline-python.test.js (2199.12555ms)
+✔ tests/show-curriculum.test.js (78.657324ms)
+✔ tests/srs.test.js (79.445491ms)
+✔ tests/worker.test.js (923.920906ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2245.329704
+
+exec
+/bin/bash -lc "node --version
+node -p 'JSON.stringify({context:process.env.NODE_TEST_CONTEXT,options:process.env.NODE_OPTIONS})'
+rg -c \""'^test'"\\(\" tests/*.test.js
+git diff --stat" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+v24.22.1
+{}
+tests/catalog.test.js:11
+tests/worker.test.js:8
+tests/show-curriculum.test.js:3
+tests/srs.test.js:3
+tests/i18n-prefs.test.js:10
+tests/admin-invitees.test.js:13
+tests/curriculum.test.js:2
+tests/pipeline-python.test.js:1
+tests/no-private.test.js:3
+tests/import-subtitles.test.js:5
+ AGENTS.md                    |  4 +--
+ docs/INVITEE-ADMIN.md        |  2 +-
+ src/invitees.js              | 22 ++++++--------
+ src/worker.js                |  7 +++++
+ tests/admin-invitees.test.js | 68 ++++++++++++++++++++++++++++++++++++++++----
+ 5 files changed, 81 insertions(+), 22 deletions(-)
+
+exec
+/bin/bash -lc 'set -o pipefail
+PYTHONDONTWRITEBYTECODE=1 npm test -- --test-reporter=tap | tail -22' in /workspace/tvshows-work/wt-invitees
+ succeeded in 2076ms:
+  ...
+# Subtest: tests/srs.test.js
+ok 9 - tests/srs.test.js
+  ---
+  duration_ms: 71.844188
+  type: 'test'
+  ...
+# Subtest: tests/worker.test.js
+ok 10 - tests/worker.test.js
+  ---
+  duration_ms: 781.58202
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2047.053947
+
+exec
+/bin/bash -lc 'set -o pipefail
+PYTHONDONTWRITEBYTECODE=1 npm test -- --test-isolation=none --test-reporter=tap | tail -20' in /workspace/tvshows-work/wt-invitees
+ succeeded in 3127ms:
+ok 78 - unknown kid triggers one forced JWKS refresh (key rotation)
+  ---
+  duration_ms: 73.844482
+  type: 'test'
+  ...
+# Subtest: keys() caches for an hour, refetches on refresh only after a minute, and drops kid-less JWKs
+ok 79 - keys() caches for an hour, refetches on refresh only after a minute, and drops kid-less JWKs
+  ---
+  duration_ms: 0.826417
+  type: 'test'
+  ...
+1..79
+# tests 79
+# suites 0
+# pass 79
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3079.431847
+
+codex
+PR #12 的 9 项审查意见已在当前 worktree 修复，改动限于 5 个获准文件。
+
+| 项 | 文件 | 改动 |
+|---|---|---|
+| 1 | `src/invitees.js`、`tests/admin-invitees.test.js` | Cloudflare API 的 GET 和 PUT 均使用 `redirect: "manual"`。任何 3xx、`opaqueredirect` 或状态 0 均返回 502。测试断言两种请求均使用 `manual` 和 `no-store`，并覆盖带 `Location` 的 302，检查响应头和正文均无泄露。 |
+| 2 | `src/invitees.js`、`tests/admin-invitees.test.js` | 删除按规范化后的名单精确匹配，保留长度、二次确认、管理员和最后一个邮箱保护。测试验证 `user!tag@example.com` 可从已有名单删除，新增时仍被拒绝，删除不存在的目标返回 404。 |
+| 3 | `src/invitees.js`、`tests/admin-invitees.test.js` | PUT 保留 GET 返回的字段，仅过滤指定的 7 个只读字段及 `null`、`undefined` 值，再替换 `include`。测试验证未知字段 `future_field` 原样传回，其他规则及顺序保留。 |
+| 4 | `docs/INVITEE-ADMIN.md` | 第 3 步明确 `ADMIN_ACCESS_AUD` 是非机密标识，必须通过 PR 写入 `wrangler.jsonc`，合并到 `main` 后再部署。仅在本地填写会导致下次从 `main` 部署时重置为空，入口返回 503。 |
+| 5 | `AGENTS.md` | 恢复共享 Access 策略硬约束，禁止添加非 email 的 include 规则、放宽 require/exclude 或删除 Access 应用。受邀邮箱仅由 Alan 通过管理页增删，或依其明确要求变更。 |
+| 6 | `AGENTS.md` | Checks 加入管理测试文件及部署后检查：匿名访问 `/admin/invitees`，预览应返回 503，生产应跳转 Access 登录。 |
+| 7 | `src/worker.js`、`tests/admin-invitees.test.js` | 已鉴权的 `HEAD /admin/invitees/list` 直接返回 200 空正文。测试逐项比较 GET 与 HEAD 的响应头，并确认 HEAD 没有增加策略 API 调用。 |
+| 8 | `src/worker.js`、`tests/admin-invitees.test.js` | `/admin` 和 `/admin/` 的 GET、HEAD 鉴权通过后均 302 到 `/admin/invitees`。缺少身份凭据返回 403，缺少管理配置返回 503。 |
+| 9 | `tests/admin-invitees.test.js` | 补充断言，验证页面 HTML 不含 `innerHTML`，且预览环境无管理绑定、请求无 JWT 时，管理入口返回 503。 |
+
+**离线验证**
+
+- `npm test` 按文件汇总：tests 10 / pass 10 / fail 0。使用 `--test-isolation=none --test-reporter=tap` 按用例复核：**tests 79 / pass 79 / fail 0 / skipped 0**。
+- `bash scripts/check-no-private.sh` 输出：`check-no-private: ok (150 files)`。
+- `git diff --check` 通过。
+
+未做项：无。按要求未提交、推送、部署或联网，Cloudflare API 行为均通过 mock 验证。
+tokens used
+35,204
+PR #12 的 9 项审查意见已在当前 worktree 修复，改动限于 5 个获准文件。
+
+| 项 | 文件 | 改动 |
+|---|---|---|
+| 1 | `src/invitees.js`、`tests/admin-invitees.test.js` | Cloudflare API 的 GET 和 PUT 均使用 `redirect: "manual"`。任何 3xx、`opaqueredirect` 或状态 0 均返回 502。测试断言两种请求均使用 `manual` 和 `no-store`，并覆盖带 `Location` 的 302，检查响应头和正文均无泄露。 |
+| 2 | `src/invitees.js`、`tests/admin-invitees.test.js` | 删除按规范化后的名单精确匹配，保留长度、二次确认、管理员和最后一个邮箱保护。测试验证 `user!tag@example.com` 可从已有名单删除，新增时仍被拒绝，删除不存在的目标返回 404。 |
+| 3 | `src/invitees.js`、`tests/admin-invitees.test.js` | PUT 保留 GET 返回的字段，仅过滤指定的 7 个只读字段及 `null`、`undefined` 值，再替换 `include`。测试验证未知字段 `future_field` 原样传回，其他规则及顺序保留。 |
+| 4 | `docs/INVITEE-ADMIN.md` | 第 3 步明确 `ADMIN_ACCESS_AUD` 是非机密标识，必须通过 PR 写入 `wrangler.jsonc`，合并到 `main` 后再部署。仅在本地填写会导致下次从 `main` 部署时重置为空，入口返回 503。 |
+| 5 | `AGENTS.md` | 恢复共享 Access 策略硬约束，禁止添加非 email 的 include 规则、放宽 require/exclude 或删除 Access 应用。受邀邮箱仅由 Alan 通过管理页增删，或依其明确要求变更。 |
+| 6 | `AGENTS.md` | Checks 加入管理测试文件及部署后检查：匿名访问 `/admin/invitees`，预览应返回 503，生产应跳转 Access 登录。 |
+| 7 | `src/worker.js`、`tests/admin-invitees.test.js` | 已鉴权的 `HEAD /admin/invitees/list` 直接返回 200 空正文。测试逐项比较 GET 与 HEAD 的响应头，并确认 HEAD 没有增加策略 API 调用。 |
+| 8 | `src/worker.js`、`tests/admin-invitees.test.js` | `/admin` 和 `/admin/` 的 GET、HEAD 鉴权通过后均 302 到 `/admin/invitees`。缺少身份凭据返回 403，缺少管理配置返回 503。 |
+| 9 | `tests/admin-invitees.test.js` | 补充断言，验证页面 HTML 不含 `innerHTML`，且预览环境无管理绑定、请求无 JWT 时，管理入口返回 503。 |
+
+**离线验证**
+
+- `npm test` 按文件汇总：tests 10 / pass 10 / fail 0。使用 `--test-isolation=none --test-reporter=tap` 按用例复核：**tests 79 / pass 79 / fail 0 / skipped 0**。
+- `bash scripts/check-no-private.sh` 输出：`check-no-private: ok (150 files)`。
+- `git diff --check` 通过。
+
+未做项：无。按要求未提交、推送、部署或联网，Cloudflare API 行为均通过 mock 验证。

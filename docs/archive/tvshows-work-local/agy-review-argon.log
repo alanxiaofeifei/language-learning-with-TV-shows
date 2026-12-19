@@ -1,0 +1,204 @@
+### 总体摘要（Summary）
+
+本次改动将站点重构为多语种入口首页，保留北越语《回家吧，孩子》原有的 12 周短期轨道（84 天覆盖 82 段，兼容 `vndc:v1` 本地进度），新增约 5 年（260 周、6 阶段）的长期精读轨道及 Chilisin 工厂 IT 职场补充包，并引入了无外部依赖的 3D 翻面卡片、字符入场和页面切换动效。所有 15 项既有与新增单元测试（`npm test`）均通过，且未触碰 `wrangler.jsonc`、Cloudflare Access 校验或向 Git 引入任何受版权保护的剧集私有素材。
+
+但在动效实现、键盘无障碍、路由状态同步和轨道切换下的 SRS 复习逻辑中，存在 **2 个阻塞级（Blocker）** 和 **5 个重要级（Major）** 问题：其中页面切换动画 `swapMain()` 因 Web Animations API 的 `fill: "forwards"` 叠加会在每次加载/切页 720ms 后导致整个 `<main>` 变成 `opacity: 0` 不可见；词卡组件的键盘事件拦截会导致卡内所有按钮与链接无法用键盘触发；顶部轨道切换标签的 `aria-current` 被后续循环恒定清除而失去高亮。建议修复下述阻塞与主要问题后再合并预览。
+
+---
+
+### 详细发现（Findings）
+
+#### 1. [blocker] 页面切换动效 `swapMain()` 的 `fill: "forwards"` 导致 `<main>` 在动画结束后彻底隐身
+- **文件**：[motion.js](file:///workspace/language-learning-with-TV-shows/site/lib/motion.js#L35-L57)、[index.html](file:///workspace/language-learning-with-TV-shows/site/index.html#L24)
+- **问题**：
+  1. 在 [index.html](file:///workspace/language-learning-with-TV-shows/site/index.html#L24) 中，`<main>` 初始包含 `<p>正在打开…</p>` 和 `<noscript>` 两个子节点，`main.childElementCount` 为 `2`，因此首次加载页面时也会进入 `swapMain()` 的退场动画分支。
+  2. 退场动画（第 47–50 行）设置了 `{ duration: 200, fill: "forwards" }`，在动画完成后会永久在 `main` 的动画效果栈中保留 `{ opacity: 0, transform: "translateY(-18px)" }`。
+  3. 随后的进场动画（第 53–56 行）未设置 `fill: "forwards"`（默认为 `fill: "none"`）。当 520ms 进场动画结束时，其效果被移除，底层退场动画的 `fill: "forwards"` 重新生效，导致**首次打开页面或每次切换路由 720ms 后，整个 `<main>` 瞬间变为 `opacity: 0` 消失**。
+  4. 此外，`route()` 与 `swapMain()` 没有并发序号校验，快速连续点击导航会导致异步渲染竞态覆盖。
+- **修复建议**：
+  在 `run()` 替换子节点时立即 `cancel()` 退场动画（无需 `fill: "forwards"`），并在 `route()` 中增加递增序号防止过期渲染写回：
+  ```js
+  // site/lib/motion.js
+  export async function swapMain(main, nodes) {
+    const list = [nodes].flat().filter(Boolean);
+    const run = () => {
+      main.getAnimations().forEach((a) => a.cancel());
+      main.replaceChildren(...list);
+      main.querySelectorAll(".reveal").forEach((el, i) => el.style.setProperty("--i", String(Math.min(i, 10))));
+      bindTilt(main);
+    };
+    if (!motionOn() || !main.childElementCount || main.firstElementChild?.tagName === "P" && main.childElementCount === 2 && !main.dataset.hydrated) {
+      main.dataset.hydrated = "1";
+      run();
+      return;
+    }
+    try {
+      const out = main.animate(
+        [{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(-18px)" }],
+        { duration: 200, easing: "cubic-bezier(.2,.7,.2,1)" },
+      );
+      await out.finished;
+    } catch { /* cancelled */ }
+    run();
+    main.animate(
+      [{ opacity: 0, transform: "translateY(28px)" }, { opacity: 1, transform: "translateY(0)" }],
+      { duration: 520, easing: "cubic-bezier(.16,1,.3,1)" },
+    );
+  }
+  ```
+
+---
+
+#### 2. [blocker] 翻面词卡 `phraseCard` 在父节点拦截 `Enter`/`Space` 并缺少正反面 `inert` 隔离，导致卡内所有按钮无法用键盘操作
+- **文件**：[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L106-L134)、[styles.css](file:///workspace/language-learning-with-TV-shows/site/styles.css#L173-L182)
+- **问题**：
+  1. [app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L126) 在外层 `<article class="flip">` 上绑定了 `onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); card.classList.toggle("is-flipped"); } }`。当键盘焦点位于卡内的「▶ 原声」「慢放」「显示意思」「原句与声调（`<summary>`）」「YouTube」或「收回」按钮/链接上时，按 `Enter` 或 `Space` 会冒泡到 `card`，调用 `e.preventDefault()` 阻止浏览器的原生激活事件，并把卡片翻面——**卡内所有交互控件在键盘下完全失效**。
+  2. 正反两面仅靠 CSS `backface-visibility: hidden` 隐藏背面，未切换 `inert`（或 `visibility: hidden`）。未翻面时，背面隐藏的按钮、`<summary>` 和 YouTube 链接依然处于 Tab 焦点链和无障碍树中；读屏器也会同时朗读正反面并被 `<article aria-label="用语卡片，按回车翻面">` 覆盖语义。
+- **修复建议**：
+  去掉外层 `<article>` 的 `tabindex="0"`、`aria-label` 和全局 `onkeydown`，完全通过正面的「显示意思」与背面的「收回」按钮控制翻面，并在翻面时同步设置 `front.inert` 与 `back.inert`：
+  ```js
+  function setFlipped(card, front, back, flipped) {
+    card.classList.toggle("is-flipped", flipped);
+    front.inert = flipped;
+    back.inert = !flipped;
+    (flipped ? back : front).querySelector("button, a")?.focus();
+  }
+  ```
+  初始化时设置 `back.inert = true;`，点击「显示意思」调用 `setFlipped(card, front, back, true)`，点击「收回」调用 `setFlipped(card, front, back, false)`。
+
+---
+
+#### 3. [major] 顶部导航栏轨道切换器（短期版 / 长期版）的 `aria-current` 被恒定清除，当前轨道永远不会高亮
+- **文件**：[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L143-L152)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L187-L190)
+- **问题**：
+  `trackSwitch(route)` 在第 150 行给当前轨道的 `<a>` 设置了 `aria-current`。但紧接着在 `renderShell(route)` 第 187–190 行：
+  ```js
+  navEl.querySelectorAll("a").forEach((a) => {
+    const same = ...;
+    a.toggleAttribute("aria-current", !!same && !a.closest(".tracks"));
+  });
+  ```
+  对于 `.tracks` 内部的 `<a>`，`!a.closest(".tracks")` 恒为 `false`，`toggleAttribute("aria-current", false)` 会**无条件移除 `.tracks` 内所有链接的 `aria-current` 属性**，导致 [styles.css](file:///workspace/language-learning-with-TV-shows/site/styles.css#L61) 的 `.tracks a[aria-current]` 永远无法命中。此外，第 146–150 行使用了 `role="tablist"` / `role="tab"`，但未配套 `aria-selected`，而普通导航链接才使用 `aria-current="page"`。
+- **修复建议**：
+  1. 在第 187 行改为 `navEl.querySelectorAll(":scope > a").forEach(...)`（或 `if (a.closest(".tracks")) return;`），避免覆盖 `.tracks` 内部状态。
+  2. 同时改进主导航高亮逻辑，使其在旧路由别名（`#/plan`、`#/parts`、`#/review`、`#/scenes`、`#/vlc`）以及子页面（如 `#/vi/ve-nha-di-con/scenes/food`、`#/vi/ve-nha-di-con/part/12`、`#/vi/ve-nha-di-con/long/stage/work`）下也能按 `route.page` 正确高亮对应导航项，而不是仅对比 `a.getAttribute("href") === location.hash`。
+
+---
+
+#### 4. [major] 非法跨语种/剧集路由（如 `#/en/ve-nha-di-con`）返回 404 时保留了 `route.show`，污染全局 `ctx` 与整个顶部导航栏
+- **文件**：[catalog.js](file:///workspace/language-learning-with-TV-shows/site/lib/catalog.js#L164-L172)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L154-L194)
+- **问题**：
+  `validate(route)` 在校验失败时返回 `{ ...route, page: "notfound" }`，保留了非法的 `lang` 和 `show` 字段（例如 `#/en/ve-nha-di-con` 返回 `{ page: "notfound", lang: "en", show: "ve-nha-di-con" }`）。
+  随后 `renderShell(route)` 仅检查 `const onShow = route.show && SHOWS[route.show];` 而未检查 `route.page !== "notfound"`：
+  1. `ctx` 被污染为 `{ lang: "en", show: "ve-nha-di-con", track: "short" }`；
+  2. 顶部品牌变成 `Về 英语 美式英语`，网页标题变成 `回家吧，孩子 · 英语`；
+  3. 顶部导航栏渲染出全部剧集导航项，且链接全部指向 `#/en/ve-nha-di-con/...`（点击任何一项都继续 404）。
+- **修复建议**：
+  - 在 [catalog.js](file:///workspace/language-learning-with-TV-shows/site/lib/catalog.js#L164-L172) 的 `validate()` 失败时直接返回 `{ page: "notfound", hash: "" }`；
+  - 在 [app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L155) 中将判断改为 `const onShow = route.page !== "notfound" && route.show && SHOWS[route.show];`。
+
+---
+
+#### 5. [major] 切换短期/长期轨道后，已学过的到期 SRS 卡片会被 `unlockedParts()` 过滤掉而无法复习；长期版首页缺少到期数提示
+- **文件**：[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L266)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L361-L376)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L418)
+- **问题**：
+  1. `viewReview()`（第 373–375 行）先用当前轨道的 `unlockedParts()` 过滤 `data.phrases`，再把 `ids` 传给 `queue(ids, state.srs, ...)`。如果用户在短期版学到了第 20 天（解锁了 P01–P22 并积累了 SRS 记录），随后切换到长期版第 1 周（`unlockedParts()` 仅包含 `{1}`），进入复习页时 P02–P22 中**已经学过且到期的复习卡全部被隐藏**。反之亦然。
+  2. `viewShortHome()`（第 266 行）统计 `dueCount` 时未过滤 `unlockedParts()`，与 `viewReview()` 的到期数量不一致；而 `viewLongHome()`（第 409、418 行）虽然调用了 `await loadData()`，却没有在「复习」按钮上显示到期卡片数量。
+- **修复建议**：
+  - 已在 `state.srs[p.id]` 中存在学习记录的卡片应始终纳入到期检查，仅对未学过的**新卡**（`!state.srs[p.id]`）按解锁剧集（或短期与长期已解锁剧集的并集）限制：
+    ```js
+    const unlocked = unlockedParts();
+    const ids = data.phrases
+      .filter((p) => state.srs[p.id] || unlocked.has(p.part))
+      .sort((a, b) => a.level - b.level || a.part - b.part)
+      .map((p) => p.id);
+    ```
+  - 在 `viewLongHome()` 中同样计算并展示 `复习${data ? `（到期 ${dueCount}）` : ""}`。
+
+---
+
+#### 6. [major] `.reveal` 阶梯延迟随元素数量无限线性增长，多卡片页面下方内容长达 2–8 秒处于 `opacity: 0`
+- **文件**：[motion.js](file:///workspace/language-learning-with-TV-shows/site/lib/motion.js#L39)、[styles.css](file:///workspace/language-learning-with-TV-shows/site/styles.css#L201-L204)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L123)
+- **问题**：
+  `swapMain()` 对页面内所有 `.reveal` 元素按全局下标设置 `--i = 0, 1, 2, ...`，而 CSS 设置了 `animation-delay: calc(var(--i) * 70ms)` 且 `animation-fill-mode: both`（等待期间 `opacity: 0`）。因为每张词卡 `.flip` 都带有 `.reveal`：
+  - 在 `viewScenes()`（最多 120 张卡片）中，后面卡片的延迟高达 `120 * 70ms = 8.4 秒`，用户向下滚动时看到的是一片空白；
+  - 在 `viewPart()` / `viewDay()`（每集 20–30 张词卡）中，下方卡片和「完成今天」按钮也要等待 1.5–2.5 秒才会出现。
+- **修复建议**：
+  对 `--i` 设置上限（例如 `Math.min(i, 8)`），或仅对顶层区块（`.hero, .panel, .lang-card, .track-card`）设置阶梯延迟，词卡网格内的卡片统一共享或限制在 `<= 400ms` 内完成入场。
+
+---
+
+#### 7. [major] 页内状态操作（标记已看、复习打分、完成天/周）直接调用 `route()`，导致整页重跑退场/进场动画并强制滚回顶部
+- **文件**：[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L299)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L334)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L378)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L387)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L493)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L561-L567)
+- **问题**：
+  `route()` 每次都会执行 200ms 退场 + 520ms 进场动画，并在最后执行 `window.scrollTo(0, 0)`。
+  - 用户在课程页滚动到底部点击「标记已看」或「完成今天/本周」时，页面会闪烁一次全屏过渡并被强制弹回页面最顶部；
+  - 用户在 `viewReview()` 连续给复习卡打分时，每点一次「忘了/难/会/简单」都要经历 720ms 的整页淡出淡入，且第 394 行的 `setTimeout(() => front.querySelector(".play")?.click(), 50)` 会在 200ms 退场动画尚未结束、新卡片还未挂载到 DOM 时就提前播放音频。
+- **修复建议**：
+  将 `route({ transition = true, preserveScroll = false } = {})` 参数化：只有 `hashchange` 触发时才执行 `swapMain` 过渡动画和 `window.scrollTo(0, 0)`；页内状态更新调用 `route({ transition: false, preserveScroll: true })` 直接 `main.replaceChildren(...nodes)`。
+
+---
+
+#### 8. [minor] 长期轨道课程编排与职场补充包展示细节需完善
+- **文件**：[long-curriculum.js](file:///workspace/language-learning-with-TV-shows/site/lib/long-curriculum.js#L6-L15)、[long-curriculum.js](file:///workspace/language-learning-with-TV-shows/site/lib/long-curriculum.js#L114-L214)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L443-L485)
+- **问题**：
+  1. **职场补充包标识与发音辅助**：[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L480) 的面板眉头仅写 `"职场补充包"`（仅在底部灰色小字 `note` 末尾附带 `补充例句，不是剧中台词`），且不同于站内其他词卡，职场补充包没有提供拼音读法（`reading`）、声调说明或合成音朗读按钮（`speak(w.topic.vi)`）。此外 `WORK_TOPICS` 仅有 8 条单句，在第 3 年的 52 周（含精读周和复习周）中循环重复了 6.5 轮。
+  2. **第 4 年（`native`）排课未穿插回看**：第 1–3 年用 `placeReviews()` 穿插了精读与复习，但第 4 年（[long-curriculum.js](file:///workspace/language-learning-with-TV-shows/site/lib/long-curriculum.js#L159-L184)）将 14 周精读（P69–P82）全部排在前 14 周（W157–W170），后 38 周（W171–W208）全部排为回看，未做穿插；同时 [app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L438) 在五年总表上将第 4 年标为 `P69–P82`，未体现回看 `P01–P68`。
+  3. **周芯片缺少剧集号**：[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L446) 在 `rewatch` 和 `cycle` 模式下只显示 `W171 回看` / `W209 循环` 而不显示对应的 `Pxx`；`viewLongStage()`（第 464 行）则所有周都不显示 `Pxx`。
+- **修复建议**：
+  - 将 `viewLongWeek` 的职场补充包眉头明确写为 `"自编职场补充包 · 非剧中台词（Chilisin 工厂 IT）"`，为 `WORK_TOPICS` 补上 `reading` 字段和 TTS 朗读按钮，并建议区分精读周与复习周的补充包展示（或扩充条数）；
+  - 在 `viewLongPlan()` 和 `viewLongStage()` 的周芯片上为 `deep` / `rewatch` / `cycle` 均展示 `P${w.parts.join("+")}`。
+
+---
+
+#### 9. [minor] 路由异常边界：`viewPart(n)` 越界崩溃、`decodeURIComponent` 未捕获 `URIError`
+- **文件**：[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L69-L72)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L339-L349)、[catalog.js](file:///workspace/language-learning-with-TV-shows/site/lib/catalog.js#L133)、[catalog.js](file:///workspace/language-learning-with-TV-shows/site/lib/catalog.js#L146)
+- **问题**：
+  1. 访问不存在的剧集号（如 `#/vi/ve-nha-di-con/part/999` 或 `#/part/0`）时，`viewPart(n)` 中 `meta` 为 `undefined`，但代码继续请求 `/private/data/P999.json` 并访问 `meta.videoId`，导致未捕获异常及 `partCache[999]` 永久缓存失败的 Promise。
+  2. [catalog.js](file:///workspace/language-learning-with-TV-shows/site/lib/catalog.js#L133) 和第 146 行直接调用 `decodeURIComponent(m[3])`，若 URL 含有非法百分号（如 `#/search/100%`），会直接抛出 `URIError` 导致应用卡死在「正在打开…」。
+- **修复建议**：
+  - 在 `viewPart(n)` 中若 `!meta` 直接返回 `[h("p", {}, "没有这一段。")]`；在 `loadPart(n)` 中校验 `if (!r.ok) throw new Error(r.status)` 并在失败时清理 `delete partCache[n]`。
+  - 在 `catalog.js` 中封装 `safeDecode(s)`，捕获 `URIError` 时回退原字符串或返回 `notfound`。
+
+---
+
+#### 10. [minor] 多语种/多剧集扩展性仍有硬编码残留
+- **文件**：[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L14-L18)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L165)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L246-L259)
+- **问题**：
+  1. [app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L165) 在 `onShow` 为真时将左上角徽标硬编码为 `"Về"`（并用 `brandEl.innerHTML` 拼接），未来接入英/法/日/西/粤语剧集时仍会显示 `"Về"`。
+  2. `data`、`partCache`、`searchIndex` 为全局单例且固定请求 `/private/data/index.json`；`viewShow()` 与 `trackSwitch()` 未根据 `SHOWS[ctx.show].tracks` 动态渲染轨道。
+- **修复建议**：
+  在 `SHOWS` 配置中增加 `mark: "Về"` 和 `dataBase: "/private/data"` 字段，`brandEl` 改用 `replaceChildren(h(...))` 构建，既消除 `innerHTML` 又方便后续剧集扩展。
+
+---
+
+#### 11. [nit] `splitChars` 逐字 `inline-block` 在窄屏下的断词与 `reduce-motion` 内联样式残留
+- **文件**：[motion.js](file:///workspace/language-learning-with-TV-shows/site/lib/motion.js#L16-L33)、[app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L129-L132)、[styles.css](file:///workspace/language-learning-with-TV-shows/site/styles.css#L213-L224)
+- **问题**：
+  1. `splitChars()` 将《Về nhà đi con》或 `English` 的每个拉丁字母拆成独立的 `display: inline-block` `<span class="ch">`，在窄屏手机上如果标题换行，可能会在单词内部断行。
+  2. [app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L129-L132) 在 `reduce-motion` 下直接删除了 `.flip-hint` 节点并写入内联 `back.style.transform = "none"`；若用户中途在系统设置中开启/关闭减弱动态效果，内联样式会覆盖 CSS 的 `rotateY(180deg)`。
+- **修复建议**：
+  - 删除 [app.js](file:///workspace/language-learning-with-TV-shows/site/app.js#L129-L132) 的 JS 分支，在 [styles.css](file:///workspace/language-learning-with-TV-shows/site/styles.css#L213-L224) 的 `@media (prefers-reduced-motion: reduce)` 中添加 `.flip-hint { display: none; }` 即可完全由 CSS 响应式控制；
+  - `splitChars()` 对拉丁单词可按词包裹外层 `<span style="white-space:nowrap">` 防止词内断行。
+
+---
+
+#### 12. [minor] 测试覆盖缺口（Test Gaps）
+- **文件**：[catalog.test.js](file:///workspace/language-learning-with-TV-shows/tests/catalog.test.js)、[curriculum.test.js](file:///workspace/language-learning-with-TV-shows/tests/curriculum.test.js)
+- **问题**：
+  1. `tests/catalog.test.js` 第 65 行只断言了 `matchRoute('#/en/ve-nha-di-con').page === 'notfound'`，未断言返回的 404 对象不应携带非法 `show`/`lang` 属性，也未覆盖含非法 `%` 的搜索路由（`#/search/100%`）。
+  2. 缺少对 `motion.js`（如 `swapMain` 动画完成后元素不残留 `opacity: 0` fill 状态、`splitChars` 无障碍属性）和短期/长期轨道切换时 SRS 复习队列解锁逻辑的测试。
+
+---
+
+### 亮点与做得好的地方（What Looks Good）
+
+1. **安全与版权边界严谨**：所有新增模块（`catalog.js`、`long-curriculum.js`、`motion.js`）及测试均不含任何受版权保护的剧集台词、字幕或音频；公开页面不会请求 `/private/*`，私有数据接口仍通过 `redirect: "manual"` 检测未登录态并引导至 Cloudflare Access 登录；`wrangler.jsonc` 与 `src/worker.js` 的双重保护完好无损。
+2. **短期版向后兼容与数据完整**：原有的 `site/lib/curriculum.js` 保持未改，短期版继续使用 `vndc:v1` 存储键，已有的 `doneDays`、`watched`、`srs`、`newToday`、`newLimit` 状态无缝兼容；长期版独立存储在 `vndc:long:v1`，260 周首轮精读（`firstPassParts`）准确覆盖 P01–P82 各一次。
+3. **视觉设计贴合主题且轻量化**：暖色纸张质感配色（`--paper` / `--accent` / `--green`）与衬线标题（`Noto Serif SC` + `Be Vietnam Pro`）清爽耐看，完全原创、未抄袭 MotionHarness 的品牌视觉与文案，且零第三方动画库依赖。
+
+---
+
+### 审查结论（Verdict）
+
+**request-changes**（需先修复 `swapMain` 动画结束后页面消失、`phraseCard` 键盘事件拦截、顶部轨道切换 `aria-current` 被清除、404 路由污染 `ctx` 以及跨轨道 SRS 到期卡过滤等阻塞与主要问题后再合并部署）。

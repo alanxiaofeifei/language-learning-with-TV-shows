@@ -1,0 +1,194 @@
+Reading additional input from stdin...
+OpenAI Codex v0.171.0
+--------
+workdir: /workspace/tvshows-work/wt-invitees
+model: gpt-6.2-astra
+provider: openai
+approval: never
+sandbox: workspace-write [workdir, /tmp, $TMPDIR]
+reasoning effort: low
+reasoning summaries: none
+session id: 01a229f2-1586-7891-8f6d-8c4b01062dff
+--------
+user
+# 委派：按复核意见修文档遗留（feat/invitee-admin，HEAD d297279）
+复核原文：/workspace/tvshows-work/invitee-admin-logs/claude-rereview.md。只做：Minor 1、Minor 2、Nit 4、Nit 5、Nit 7（变量名 preview → unconfigured，只改测试文件中的命名，不改断言）。不要改 src/。
+允许：修改 docs/INVITEE-ADMIN.md、docs/STATUS.md、AGENTS.md、tests/admin-invitees.test.js；运行 npm test、bash scripts/check-no-private.sh。禁止：commit/push、联网、部署、真实邮箱或密钥。
+返回：改动清单、npm test 汇总、check-no-private 输出。
+codex
+我会先核对复核原文和当前工作树，再按指定五项修改，并运行两项检查。
+exec
+/bin/bash -lc 'git status --short --branch
+git rev-parse --short HEAD
+cat /workspace/tvshows-work/invitee-admin-logs/claude-rereview.md' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+## feat/invitee-admin...origin/feat/invitee-admin
+d297279
+## PR #12 复核（HEAD `d297279`，对比上次审查的 `7eccd7a`）
+
+**结论：approve。** 没有 blocker 或 major。建议在同一个 PR 里顺手修掉下面几处文档问题，都是合并 main 后留下的 preview 旧描述。
+
+我自己跑了 `npm test`：79 项全部通过。`bash scripts/check-no-private.sh` 结果为 ok（150 files）。agy 的 workerd 冒烟日志与我看代码的结论一致：所有 API 调用都是 `redirect: "manual"`，`"error"` 在 workerd 里会抛 TypeError。
+
+### 上次的问题都已修好
+- **Blocker（redirect）**：已修好。`src/invitees.js:84` 改成了 `"manual"`。`src/invitees.js:92` 把 3xx、status 0 和 opaqueredirect 都当作失败，返回 502。测试覆盖了 302 带 Location、opaqueredirect、`Response.error()` 三种情况，并断言 502 响应没有 Location 头、响应头和响应体都不含邮箱或 token。测试也断言了每次调用都是 `redirect === "manual"`、`cache === "no-store"`。
+- **删除校验放宽**：已修好。`src/invitees.js:40-49` 删除时只要求非空且不超过 254 字符，并且确认邮箱一致。
+  - 管理员邮箱不分大小写都会返回 409，删光邮箱返回 409，名单里不存在的条目（包括 `bad-email`）先 GET 后返回 404，不会 PUT。
+  - `ruleEmail` 对非 email 规则返回空字符串，所以删除不可能误伤非 email 规则。
+  - 新增时仍用严格正则，`user!tag@` 返回 400。
+  - 新测试覆盖了名单中已有的非常规地址：可以删除，PUT 只少这一条。
+- **PUT 保留字段**：已修好。`src/invitees.js:67-72` 只去掉只读字段（`id/uid/created_at/updated_at/app_count/reusable/precedence`）和值为 null 的字段，其余原样回传，只替换 include。测试断言了 `future_field` 被保留、只读字段被省略。
+- **HEAD list**：已修好。`src/worker.js:150-152` 在认证和方法检查之后直接返回，不调 API。测试断言 HEAD 与 GET 的响应头一致，且调用次数没有增加。
+- **`/admin` 跳转**：已修好。`src/worker.js:147-149` 在认证之后才返回 302 到 `/admin/invitees`，未认证仍是 403，缺配置仍是 503。测试覆盖了 `/admin` 和 `/admin/` 的 GET 和 HEAD。
+- **AGENTS.md 硬约束**：已恢复。
+  - `AGENTS.md:8`：“不得放宽 Access 策略”，即不加非 email 的 include 规则，不放松 require/exclude，也不放宽 /admin 应用的 Alan 专用策略。
+  - `AGENTS.md:9`：恢复为“任何 Access 应用（生产、管理或遗留）都不得在未经 Alan 明确批准时删除”。
+  - `workers_dev` 和 `preview_urls` 仍禁止设为 true。
+  - Checks 段补上了 admin 测试和部署后的 `/admin` 检查。
+- **AUD 提交流程**：已修好。`docs/INVITEE-ADMIN.md:17` 写明 AUD 是公开标识，必须通过 PR 提交并合并到 main 后再部署，也说明了只在本地填写的后果（管理入口返回 503）。
+- **配置与 README**：`wrangler.jsonc` 删掉了 preview env，`workers_dev` 和 `preview_urls` 仍为 false。README 和 AGENTS.md 已改为用 `wrangler dev` 在本地测试。
+- **仓库无真实邮箱或密钥**：在 src、tests、docs、scripts、AGENTS.md、README.md 和 wrangler.jsonc 里搜邮箱，只命中测试中的 `@example.com` 和 `@example.test`。`CF_ACCOUNT_ID`、`TV_POLICY_ID` 和 AUD 都是非机密标识。
+
+### Blocker / Major
+无。
+
+### Minor
+1. **`docs/INVITEE-ADMIN.md` 第 7、17、33 行还在写 preview 环境**
+   - 第 7 行：“预览环境缺少管理配置，Worker 返回 503”。
+   - 第 17 行：“保留预览环境的配置”。
+   - 第 33 行：“预览的管理路径应返回 503”。
+   - 原因：PR #11 已经删掉了 preview Worker 和 `env.preview`，所以第 17 和第 33 行在部署清单和验证清单里没法执行，第 7 行描述的情况也不存在了。
+   - 建议：第 7 行改为“配置不全时（例如本地 `wrangler dev` 没有管理配置）返回 503”。第 17 行删掉那句。第 33 行改为“本地 `wrangler dev` 没有管理配置时，管理路径返回 503”，与 `AGENTS.md:35` 一致。
+2. **`docs/INVITEE-ADMIN.md:3` 与 `AGENTS.md:7` 对共享策略关联了几个应用说法不一**
+   - 原因：文档写“生产和预览的私有应用都使用……一次修改会同时影响两个应用”。按 `docs/STATUS.md:7`，孤立的 preview Access 应用确实还挂着这条策略，所以这句话目前没错，但说法像是 preview 环境还在运行。AGENTS.md 只提了生产应用。
+   - 建议：改为“生产私有应用，以及待删除的孤立 preview Access 应用（删除须经 Alan 批准）”。
+3. **`src/invitees.js:70`：字段透传只用 mock 验证过，没有对真实 API 验证**
+   - 原因：如果真实 GET 响应里有一个不在 `READ_ONLY` 里、但 PUT 会拒绝的字段，所有写操作都会 502。这种失败是关闭的，安全上没问题，但功能会不可用。
+   - 建议：不用改代码。上线后请按验证清单第 3 条，用 Alan 授权的测试邮箱实际添加和删除一次。如果出现 502，就把那个字段加进 `READ_ONLY`。
+
+### Nit
+4. `docs/STATUS.md:8` 还写着“配置不全或 preview 环境 → 503”，同样是 preview 旧描述。第 104-105 行是 preview 的历史记录，可以标成已退役后的历史信息，或者删掉。
+5. `docs/STATUS.md:103` 的 “The orphaned preview Access app awaits separate removal” 建议补一句 “requires Alan's explicit approval”，和 `AGENTS.md:9` 呼应。
+6. `src/invitees.js:92`：`!res.ok` 本身已经覆盖了 3xx 和 status 0，前面三个判断是多余的。读起来更明确，保留也可以。
+7. `tests/admin-invitees.test.js:267` 的变量名 `preview` 改成 `unconfigured` 更贴切，现在已经没有 preview 环境了。
+
+### 结论
+**approve。** 上次的 1 个 blocker 和全部 minor、nit 都已修好，也没有引入新的安全问题。Access 相关硬约束已恢复为“不得放宽”和“任何 Access 应用都要 Alan 批准才能删”。测试断言是实打实的，有调用次数、请求参数、逐字段核对和泄露检查。建议合并前修正 minor 第 1、2 条，否则部署清单里会留着没法执行的步骤。
+
+exec
+/bin/bash -lc "rg -n -i 'preview|预览|共享策略|503|sole invitee' docs/{STATUS,INVITEE-ADMIN}.md AGENTS.md tests/admin-invitees.test.js | cut -c1-1300" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+tests/admin-invitees.test.js:251:test('admin config: missing/blank required vars or ADMIN_ACCESS_AUD === ACCESS_AUD returns 503 without calling Cloudflare', async () => {
+tests/admin-invitees.test.js:261:        assert.equal(res.status, 503, `${key}=${JSON.stringify(badVal)} must return 503`);
+tests/admin-invitees.test.js:267:    const preview = { ACCESS_TEAM_DOMAIN: TEAM, ACCESS_AUD: PRIVATE_AUD, ASSETS: baseEnv().env.ASSETS };
+tests/admin-invitees.test.js:269:      const res = await worker.fetch(new Request(ORIGIN + path), preview);
+tests/admin-invitees.test.js:270:      assert.equal(res.status, 503);
+tests/admin-invitees.test.js:283:        assert.equal(res.status, 503, 'ADMIN_ACCESS_AUD === ACCESS_AUD must return 503');
+tests/admin-invitees.test.js:288:    assert.equal(cfCalls.length, 0, '503 config errors must never call Cloudflare API');
+AGENTS.md:7:- `/private/*` is protected twice: the Cloudflare Access app "TV study private" (`tv.alanzhu.dev/private`) uses the reusable allow policy "TV study: Alan + Linh via Google" (allowed Google accounts only; emails live in Cloudflare, never in Git), and `src/worker.js` re-verifies the Access JWT (`ACCESS_AUD` in `wrangler.jsonc`). The policy's email rules are the sole invitee list. Only Alan may add or remove invitee emails, through `/admin/invitees` or by explicitly requesting the change.
+AGENTS.md:9:- **Never delete any Access app (production, admin or leftover) without Alan's explicit approval.** Never set `workers_dev` or `preview_urls` to true.
+AGENTS.md:13:- There is no preview environment. Test locally with `wrangler dev`. Deploy production only when asked: `npx wrangler deploy`. This uploads `site/private/` from the local machine, so build it first with `python3 pipeline/build_site_data.py WORKDIR`. Private assets use Worker static assets under `/private/*` (no R2 unless a later change is approved; stop if a paid plan would be required).
+AGENTS.md:14:- Long pipeline jobs on the shared box must be started with `setsid nohup` so they survive agent interruptions. Do not restart or kill a live `cut_clips.py` / `clip_worker2.sh` / `finalize_preview.sh`.
+AGENTS.md:25:- Work folder on the Grok box: `/workspace/tvshows-work/venhadicon/` (captions, audio, gen/). Helpers: `resume.sh`, `clip_worker2.sh`, `finalize_preview.sh`. Do not name work folders dist/build/out.
+AGENTS.md:58:`npm test` (catalog/routes, short and long curricula incl. 8/12/17/22/23/30/42/46/48-episode show plans, SRS, Worker JWT guard + `/private/me.json`, invitee administration (`tests/admin-invitees.test.js`), i18n/prefs, legacy subtitle parser, `tests/python/*` pipeline unit tests incl. offline SubDL fixtures, the stubbed-LLM zh/yue/vi ASR proofread, Vietnamese auto-caption dedupe and diacritic-exact matching and the yue ASR post-processing/jyutping/alignment helpers, `scripts/check-no-private.sh`). After a production deploy: anonymous GET `/` must be 200; anonymous GET `/private/data/index.json` must redirect (302) to `alaninsights.cloudflareaccess.com`; anonymous GET `/admin/invitees` must redirect to the Access login (local `wrangler dev` without admin config returns 503). If you cannot log in as the owner, confirm a sample SRT and clip exist under `site/private/` (the tree that wrangler uploads).
+docs/INVITEE-ADMIN.md:3:Alan 登录生产站的 `/admin/invitees` 后，可以查看、添加和删除有权访问 `/private` 的邮箱。生产和预览的私有应用都使用 Cloudflare Access 可复用策略 **TV study: Alan + Linh via Google**。这条策略的 `include` 邮箱规则是唯一名单，一次修改会同时影响两个应用。Worker 每次从 Cloudflare 读取名单。`USER_PREFS` 只用于显示偏好。
+docs/INVITEE-ADMIN.md:7:管理页位于独立的 `/admin` 路径，由仅允许 Alan 使用 Google 登录的 Access 应用保护。Worker 在每个管理请求上校验 JWT 的签名、签发者、有效期和管理应用的 AUD，再将其中的邮箱与 `ADMIN_EMAIL` 比对。预览环境缺少管理配置，Worker 返回 503。
+docs/INVITEE-ADMIN.md:17:3. 将新应用的 Application Audience (AUD) 填入 `wrangler.jsonc` 生产 vars 的 `ADMIN_ACCESS_AUD`，确认它与私有应用的 `ACCESS_AUD` 不同。AUD 是公开标识。必须通过 PR 提交这项 `wrangler.jsonc` 变更，合并到 `main` 后再部署。若只在本地填写，下次从 `main` 部署时会将它重置为空，管理入口会返回 503。核对 `CF_ACCOUNT_ID` 和 `TV_POLICY_ID` 指向共享的私有内容策略。保留预览环境的配置。
+docs/INVITEE-ADMIN.md:33:- 管理响应均应带 `Cache-Control: no-store`、`X-Robots-Tag: noindex`、`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff` 和 `Referrer-Policy: no-referrer`。管理页还应带使用 nonce 的 CSP。在有效管理会话中，缺少 CSRF 请求头的写请求应返回 403。预览的管理路径应返回 503。
+docs/INVITEE-ADMIN.md:39:要停用入口，可删除生产 secret（例如 `npx wrangler secret delete CF_ACCESS_API_TOKEN`），使管理路由返回 503，或回滚到添加管理入口前的 Worker 版本。保留 Access 应用。名单始终保存在 Cloudflare，回滚 Worker 不会撤销已完成的名单变更，如需恢复名单，由 Alan 核对并单独处理。
+docs/STATUS.md:7:- **名单唯一来源**：Cloudflare Access 可复用策略「TV study: Alan + Linh via Google」（`TV_POLICY_ID`）的 include 邮箱规则，require = Google 登录方式；同时挂在「TV study private」和孤立的「TV study private (preview)」上。无 Access Group；Worker 不维护允许列表，`USER_PREFS` 只管显示偏好。管理入口直接 GET/PUT 这条策略，不另存名单。
+docs/STATUS.md:8:- **入口**：`/admin/invitees`（页面）、`/admin/invitees/list`、`POST /admin/invitees/add|remove`。独立 Access 应用（只放 Alan）+ Worker 再验 JWT（aud = `ADMIN_ACCESS_AUD`）且邮箱 == secret `ADMIN_EMAIL`；Origin + JSON + 绑定 JWT 的 CSRF token；删管理员/删光/重复/非法邮箱均拒；API 失败 502 不泄露邮箱或 token。配置不全或 preview 环境 → 503。
+docs/STATUS.md:76:- Merged PR #3 (`06be58d`). Preview Worker version `93b705fe-d67f-46e8-b1d5-a1070bf28d27`; production `2a325dfc-98ae-4593-b6aa-2132ce0231b2`. `USER_PREFS` secret updated on both (Alan hides vi translations; Linh does not). Anonymous `/` 200; `/private`, `/private/me.json`, `/private/shows/*` → 302 Access login on both hosts. Owner/Linh logged-in views not testable from this box.
+docs/STATUS.md:102:## Preview (retired 2026-11-29)
+docs/STATUS.md:103:- The preview Worker and custom domain were deleted. Only production is live. There is no preview environment. Test locally with `wrangler dev`. The orphaned preview Access app awaits separate removal.
+docs/STATUS.md:104:- Worker `language-learning-with-tv-shows-preview`. Version ID: `0cea8dfa-e242-4d18-ac38-460b82d69bae` (2026-11-28 06:28 UTC+7).
+docs/STATUS.md:105:- Anonymous checks: `/` → 200 (title 看剧学语言); `/app.js`, `/lib/catalog.js`, `/styles.css` → 200; `/private` and `/private/data/index.json` → 302 to `alaninsights.cloudflareaccess.com` (preview Access AUD).
+docs/STATUS.md:118:| Preview deployed | done — version `0cea8dfa-e242-4d18-ac38-460b82d69bae` |
+docs/STATUS.md:119:| Preview verified | done — anonymous `/` 200 and `/private` 302 |
+docs/STATUS.md:128:- Preview `b8893249-847e-4300-9a94-69b90e250fa5`, production `c62cf161-d39f-4403-b94c-6baa08d88a81` (main 8a62627). `USER_PREFS` secret set on both workers. Anonymous `/` 200; `/private`, `/private/me.json`, `/private/shows/*` → 302 Access login. Owner/Linh logged-in views not testable from the box.
+docs/STATUS.md:131:- Merged PR #4 (`09dabfd`). Preview Worker version `ed3a51df-7e13-40a6-8e5d-ea6cf01a454c`; production `be3a7da1-f357-49e3-a6d0-9be5c65fbeb9`. Anonymous `/` and `/shows/<id>/episodes.json` 200; `/private/me.json` and `/private/shows/<id>/...` → 302 Access login on both hosts. Owner/Linh logged-in views not testable from this box.
+
+exec
+/bin/bash -lc "python3 - <<'PY'
+from pathlib import Path
+for name, pairs in {
+'docs/INVITEE-ADMIN.md':[('生产和预览的私有应用都使用','生产私有应用和遗留的孤立 preview Access 应用（删除须经 Alan 明确批准）共用'),('预览环境缺少管理配置，Worker 返回 503。','管理配置不全时（例如本地运行 "'`wrangler dev` 时未配置管理入口），Worker 返回 503。'"'),('保留预览环境的配置。',''),('预览的管理路径应返回 503。','本地运行 "'`wrangler dev` 且缺少管理配置时，管理路径应返回 503。'"')],
+'AGENTS.md':[(\"The policy's email rules\",\"The orphaned preview Access app still uses this policy and requires Alan's explicit approval for removal. The policy's email rules\")],
+'docs/STATUS.md':[('配置不全或 preview 环境 → 503。','管理配置不全时返回 503。'),('The orphaned preview Access app awaits separate removal.',\"Removing the orphaned preview Access app requires Alan's explicit approval.\"),('- Worker "'`language-learning-with-tv-shows-preview`'"','- Before retirement, the preview Worker was "'`language-learning-with-tv-shows-preview`'"'),('- Anonymous checks: "'`/` → 200 (title 看剧学语言)'"','- Anonymous checks before retirement: "'`/` → 200 (title 看剧学语言)'"')],
+'tests/admin-invitees.test.js':[('const preview =','const unconfigured ='),('path), preview);','path), unconfigured);')]
+}.items():
+ p=Path(name); s=p.read_text()
+ for a,b in pairs:
+  assert s.count(a)==1; s=s.replace(a,b)
+ p.write_text(s)
+PY
+git diff --check" in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+exec
+/bin/bash -lc 'git diff --stat' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+ AGENTS.md                    | 2 +-
+ docs/INVITEE-ADMIN.md        | 8 ++++----
+ docs/STATUS.md               | 8 ++++----
+ tests/admin-invitees.test.js | 4 ++--
+ 4 files changed, 11 insertions(+), 11 deletions(-)
+
+exec
+/bin/bash -lc 'bash scripts/check-no-private.sh' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+check-no-private: ok (150 files)
+
+exec
+/bin/bash -lc 'npm test > /tmp/invitees-d297279-test.log 2>&1; result=$?; rg "''^(# (tests|pass|fail|skipped)|Ran |OK$|ok '"\\()\" /tmp/invitees-d297279-test.log; exit \""'$result"' in /workspace/tvshows-work/wt-invitees
+ succeeded in 1827ms:
+exec
+/bin/bash -lc 'tail -18 /tmp/invitees-d297279-test.log' in /workspace/tvshows-work/wt-invitees
+ succeeded in 0ms:
+✔ tests/admin-invitees.test.js (269.911751ms)
+✔ tests/catalog.test.js (95.158788ms)
+✔ tests/curriculum.test.js (50.492822ms)
+✔ tests/i18n-prefs.test.js (105.524122ms)
+✔ tests/import-subtitles.test.js (86.331695ms)
+✔ tests/no-private.test.js (301.333787ms)
+✔ tests/pipeline-python.test.js (1749.215024ms)
+✔ tests/show-curriculum.test.js (79.916ms)
+✔ tests/srs.test.js (49.269969ms)
+✔ tests/worker.test.js (815.371308ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1793.17023
+
+codex
+已在 `feat/invitee-admin`（HEAD `d297279`）完成指定的五项复核修订。
+
+- `docs/INVITEE-ADMIN.md`、`AGENTS.md`（Minor 1、2）：统一说明生产私有应用与遗留的孤立 preview Access 应用共用策略，删除后者须经 Alan 明确批准。管理手册移除了保留预览配置的步骤，并将 503 验证改为在本地运行 `wrangler dev` 且缺少管理配置时执行。
+- `docs/STATUS.md`（Nit 4、5）：修正了管理入口返回 503 的条件，将旧 preview 版本和检查结果标为退役前记录，并补明删除遗留应用的批准要求。
+- `tests/admin-invitees.test.js`（Nit 7）：仅将变量 `preview` 及其引用改名为 `unconfigured`，断言未变。
+
+`npm test` 按测试文件汇总：10 个通过，0 个失败，0 个跳过。
+
+`bash scripts/check-no-private.sh` 输出：
+
+```text
+check-no-private: ok (150 files)
+```
+tokens used
+19,538
+已在 `feat/invitee-admin`（HEAD `d297279`）完成指定的五项复核修订。
+
+- `docs/INVITEE-ADMIN.md`、`AGENTS.md`（Minor 1、2）：统一说明生产私有应用与遗留的孤立 preview Access 应用共用策略，删除后者须经 Alan 明确批准。管理手册移除了保留预览配置的步骤，并将 503 验证改为在本地运行 `wrangler dev` 且缺少管理配置时执行。
+- `docs/STATUS.md`（Nit 4、5）：修正了管理入口返回 503 的条件，将旧 preview 版本和检查结果标为退役前记录，并补明删除遗留应用的批准要求。
+- `tests/admin-invitees.test.js`（Nit 7）：仅将变量 `preview` 及其引用改名为 `unconfigured`，断言未变。
+
+`npm test` 按测试文件汇总：10 个通过，0 个失败，0 个跳过。
+
+`bash scripts/check-no-private.sh` 输出：
+
+```text
+check-no-private: ok (150 files)
+```

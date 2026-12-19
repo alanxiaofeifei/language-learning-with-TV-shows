@@ -1,0 +1,25 @@
+已按 5 条审查意见全部修改 [tests/admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js)，未改动 `src/` 或其他文件。
+
+### 逐条处理说明
+1. **写接口鉴权隔离（major）** — [tests/admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js#L171-L224)
+   - `adminPost` 默认按 `csrfTokenFor(jwt)` 计算 `X-CSRF-Token`（含 `jwt: null`），对 `/admin/invitees/add` 与 `/admin/invitees/remove` 均覆盖了匿名、错误 AUD（`privateAud`）和非管理员（`invitee`）三类用例。
+   - 调用 `worker.fetch` 前显式断言所有 `POST` 鉴权失败用例均具备有效 `Origin`、`Content-Type: application/json`、合法请求体和与 JWT 匹配的 `X-CSRF-Token`，确保不会因 CSRF 误绿；随后断言返回 `403`、管理安全头、无 token 泄露且策略 API 调用为 `0`。
+2. **受控 `AbortController` 超时测试（major）** — [tests/admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js#L647-L685)
+   - 用 `AbortController` 替代真实 `AbortSignal.timeout(15)` 计时器；mock 中仅记录收到的 `call.signal`，匹配时注册 `abort` 监听并通过 `queueMicrotask` 触发 `controller.abort(...)`（不匹配时直接 reject 避免挂起）。
+   - 所有断言均移至 `worker.fetch` 返回之后，分别验证 `502`、无密钥/邮箱泄露、`cfCalls.length === 1`、正向超时值、`seenSignal === controller.signal`、`abortEventFired === true` 和 `controller.signal.aborted === true`。
+3. **PUT 响应与请求顺序解耦（minor）** — [tests/admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js#L322-L386)、[tests/admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js#L526-L563)
+   - `add` 与 `remove` 成功用例的 PUT mock 均返回 `[...sent.include].reverse()`（与提交顺序相反的邮箱顺序），并分别断言客户端收到的是上游返回顺序、而 PUT 请求体 `include` 为本地提交顺序。
+4. **独立验证非 2xx HTTP 状态检查（minor）** — [tests/admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js#L603-L606)
+   - 在 `failureHandlers` 中新增 `HTTP 500 with valid success:true policy`（HTTP 500 + 结构完整、`success: true`、`result: samplePolicy()` 的 JSON 响应体，同时夹带 `leakPayload`），覆盖 GET 与 PUT 两条路径。
+5. **“缺少 Content-Type” 用例真正移除该请求头（minor）** — [tests/admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js#L182-L183)、[tests/admin-invitees.test.js](file:///workspace/tvshows-work/wt-invitees/tests/admin-invitees.test.js#L574-L582)
+   - `adminPost` 在 `contentType === null` 时于 `new Request(...)` 构造后显式调用 `req.headers.delete('Content-Type')`；CSRF 测试在调用 `worker.fetch` 前断言 `headers.has('Content-Type') === false` 且 `headers.get('Content-Type') === null`。
+
+### 验证结果
+- **`npm test` 汇总**：78 项测试全部通过（`tests 78 / pass 78 / fail 0 / cancelled 0 / skipped 0`，耗时 `1846.4ms`）。
+- **`bash scripts/check-no-private.sh` 输出**：
+  ```
+  check-no-private: ok (150 files)
+  ```
+
+### Commit SHA
+- `7eccd7a`（`feat/invitee-admin`，仅修改 `tests/admin-invitees.test.js`）

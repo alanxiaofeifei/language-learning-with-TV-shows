@@ -1,0 +1,124 @@
+
+ ⛅️ wrangler 4.167.0 (update available 4.169.0)
+───────────────────────────────────────────────
+🌀 Building list of assets...
+✨ Read 1752 files from the assets directory /workspace/language-learning-with-TV-shows/site
+🌀 Starting asset upload...
+🌀 Found 953 new or modified static assets to upload. Proceeding with upload...
++ /lib/dom.js
++ /shows/friends/episodes.json
++ /private/shows/dou-ting-hao/audio/EP12/ep12-10.mp3
++ /private/shows/dou-ting-hao/audio/EP09/ep09-01.mp3
++ /private/shows/dou-ting-hao/audio/EP34/ep34-12.mp3
++ /private/shows/dou-ting-hao/audio/EP28/ep28-03.mp3
++ /private/shows/dou-ting-hao/audio/EP07/ep07-13.mp3
++ /private/shows/dou-ting-hao/audio/EP26/ep26-03.mp3
++ /private/shows/dou-ting-hao/audio/EP25/ep25-13.mp3
++ /private/shows/dou-ting-hao/audio/EP05/ep05-05.mp3
++ /private/shows/dou-ting-hao/audio/EP17/ep17-07.mp3
++ /private/shows/dou-ting-hao/audio/EP23/ep23-10.mp3
++ /private/shows/dou-ting-hao/audio/EP43/ep43-12.mp3
++ /private/shows/dou-ting-hao/audio/EP13/ep13-05.mp3
++ /private/shows/dou-ting-hao/audio/EP21/ep21-08.mp3
++ /private/shows/dou-ting-hao/audio/EP25/ep25-07.mp3
++ /private/shows/dou-ting-hao/audio/EP32/ep32-10.mp3
++ /private/shows/dou-ting-hao/audio/EP16/ep16-08.mp3
++ /private/shows/dou-ting-hao/audio/EP03/ep03-01.mp3
++ /private/shows/dou-ting-hao/audio/EP14/ep14-03.mp3
++ /private/shows/dou-ting-hao/audio/EP27/ep27-06.mp3
++ /private/shows/dou-ting-hao/audio/EP42/ep42-11.mp3
++ /private/shows/dou-ting-hao/audio/EP28/ep28-01.mp3
++ /private/shows/dou-ting-hao/audio/EP01/ep01-01.mp3
++ /private/shows/dou-ting-hao/audio/EP04/ep04-04.mp3
++ /private/shows/dou-ting-hao/audio/EP08/ep08-12.mp3
++ /private/shows/dou-ting-hao/audio/EP27/ep27-01.mp3
++ /private/shows/dou-ting-hao/audio/EP32/ep32-13.mp3
++ /private/shows/dou-ting-hao/audio/EP05/ep05-04.mp3
++ /private/shows/dou-ting-hao/audio/EP22/ep22-04.mp3
++ /private/shows/dou-ting-hao/audio/EP46/ep46-11.mp3
++ /private/shows/dou-ting-hao/audio/EP07/ep07-11.mp3
++ /private/shows/dou-ting-hao/audio/EP10/ep10-15.mp3
++ /private/shows/dou-ting-hao/audio/EP18/ep18-10.mp3
++ /private/shows/dou-ting-hao/audio/EP22/ep22-15.mp3
++ /private/shows/dou-ting-hao/audio/EP30/ep30-11.mp3
++ /private/shows/dou-ting-hao/audio/EP31/ep31-12.mp3
++ /private/shows/dou-ting-hao/audio/EP40/ep40-07.mp3
++ /private/shows/dou-ting-hao/audio/EP46/ep46-13.mp3
++ /private/shows/dou-ting-hao/audio/EP22/ep22-08.mp3
++ /private/shows/dou-ting-hao/audio/EP01/ep01-06.mp3
++ /private/shows/dou-ting-hao/audio/EP08/ep08-01.mp3
++ /private/shows/dou-ting-hao/audio/EP12/ep12-03.mp3
++ /private/shows/dou-ting-hao/audio/EP30/ep30-14.mp3
++ /private/shows/dou-ting-hao/audio/EP37/ep37-07.mp3
++ /private/shows/dou-ting-hao/audio/EP43/ep43-09.mp3
++ /styles.css
++ /private/shows/dou-ting-hao/audio/EP14/ep14-05.mp3
++ /private/shows/dou-ting-hao/audio/EP46/ep46-12.mp3
++ /private/shows/dou-ting-hao/audio/EP14/ep14-02.mp3
++ /private/shows/dou-ting-hao/audio/EP24/ep24-05.mp3
++ /private/shows/dou-ting-hao/audio/EP03/ep03-08.mp3
++ /private/shows/dou-ting-hao/audio/EP09/ep09-04.mp3
++ /private/shows/dou-ting-hao/audio/EP19/ep19-01.mp3
++ /private/shows/dou-ting-hao/audio/EP24/ep24-01.mp3
++ /private/shows/dou-ting-hao/audio/EP30/ep30-01.mp3
++ /private/shows/dou-ting-hao/audio/EP32/ep32-11.mp3
++ /private/shows/dou-ting-hao/audio/EP36/ep36-06.mp3
++ /private/shows/dou-ting-hao/audio/EP38/ep38-04.mp3
++ /private/shows/dou-ting-hao/audio/EP43/ep43-08.mp3
++ /private/shows/dou-ting-hao/audio/EP13/ep13-10.mp3
++ /private/shows/dou-ting-hao/audio/EP18/ep18-08.mp3
++ /private/shows/dou-ting-hao/audio/EP34/ep34-14.mp3
++ /private/shows/dou-ting-hao/audio/EP03/ep03-07.mp3
++ /private/shows/dou-ting-hao/audio/EP07/ep07-08.mp3
++ /private/shows/dou-ting-hao/audio/EP22/ep22-13.mp3
++ /private/shows/dou-ting-hao/audio/EP36/ep36-01.mp3
++ /private/shows/dou-ting-hao/audio/EP39/ep39-06.mp3
++ /private/shows/dou-ting-hao/audio/EP21/ep21-11.mp3
++ /private/shows/dou-ting-hao/audio/EP38/ep38-02.mp3
++ /private/shows/dou-ting-hao/audio/EP04/ep04-01.mp3
++ /private/shows/dou-ting-hao/audio/EP07/ep07-14.mp3
++ /private/shows/dou-ting-hao/audio/EP10/ep10-03.mp3
++ /private/shows/dou-ting-hao/audio/EP11/ep11-11.mp3
++ /private/shows/dou-ting-hao/audio/EP21/ep21-15.mp3
++ /private/shows/dou-ting-hao/audio/EP39/ep39-04.mp3
++ /private/shows/dou-ting-hao/audio/EP41/ep41-13.mp3
++ /private/shows/dou-ting-hao/audio/EP20/ep20-08.mp3
++ /private/shows/dou-ting-hao/audio/EP24/ep24-13.mp3
++ /private/shows/dou-ting-hao/audio/EP06/ep06-10.mp3
++ /private/shows/dou-ting-hao/audio/EP10/ep10-08.mp3
++ /private/shows/dou-ting-hao/audio/EP15/ep15-05.mp3
++ /private/shows/dou-ting-hao/audio/EP31/ep31-11.mp3
++ /private/shows/dou-ting-hao/audio/EP32/ep32-06.mp3
++ /private/shows/dou-ting-hao/audio/EP35/ep35-11.mp3
++ /private/shows/dou-ting-hao/audio/EP37/ep37-04.mp3
++ /private/shows/dou-ting-hao/audio/EP39/ep39-01.mp3
++ /private/shows/dou-ting-hao/audio/EP42/ep42-03.mp3
++ /private/shows/dou-ting-hao/audio/EP14/ep14-04.mp3
++ /private/shows/dou-ting-hao/audio/EP31/ep31-09.mp3
++ /private/shows/dou-ting-hao/audio/EP13/ep13-04.mp3
++ /private/shows/dou-ting-hao/audio/EP26/ep26-08.mp3
++ /private/shows/dou-ting-hao/audio/EP04/ep04-12.mp3
++ /private/shows/dou-ting-hao/audio/EP07/ep07-02.mp3
++ /private/shows/dou-ting-hao/audio/EP19/ep19-03.mp3
++ /private/shows/dou-ting-hao/audio/EP22/ep22-11.mp3
++ /private/shows/dou-ting-hao/audio/EP27/ep27-03.mp3
++ /private/shows/dou-ting-hao/audio/EP31/ep31-01.mp3
++ /private/shows/dou-ting-hao/audio/EP34/ep34-06.mp3
++ /private/shows/dou-ting-hao/audio/EP37/ep37-08.mp3
+   (truncating changed assets log, set `WRANGLER_LOG=debug` environment variable to see full diff)
+Uploaded 317 of 953 assets
+Uploaded 635 of 953 assets
+Uploaded 953 of 953 assets
+✨ Success! Uploaded 953 files (647 already uploaded) (3.87 sec)
+
+Total Upload: 5.70 KiB / gzip: 2.17 KiB
+Your Worker has access to the following bindings:
+Binding                                                                  Resource                  
+env.ASSETS                                                               Assets                    
+env.ACCESS_TEAM_DOMAIN ("https://alaninsights.cloudflareaccess...")      Environment Variable      
+env.ACCESS_AUD ("ea7514ed7acbb7c96fd553b233f34427c3149...")              Environment Variable      
+
+Uploaded language-learning-with-tv-shows-preview (6.85 sec)
+Deployed language-learning-with-tv-shows-preview triggers (0.93 sec)
+  tv-preview.alanzhu.dev (custom domain)
+Current Version ID: b8893249-847e-4300-9a94-69b90e250fa5

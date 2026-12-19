@@ -140,3 +140,8 @@ Review: Antigravity `agy --mode plan --model gemini-4-argon-high` on this batch 
 ## DH S01E16 and multi-show tutorial links (2026-11-28)
 - Desperate Housewives S01E16 "The Ladies Who Lunch" added from a SubDL English pack (non-HI srt, promo title cue removed): 587 lines (zh+vi translations), 15 phrase cards; the show now has 23/23 episodes of S01 and 336 cards. Study episode numbers after E16 shift by one.
 - VLC and download tutorial buttons now appear on multi-show show and episode pages (zh and vi labels).
+
+## 本地私有数据归档位置（2026-12-19）
+
+- `site/private/` 与 `/workspace/tvshows-work/` 计划转存到 Google Drive `GrokBot-Archive-2026-12-19/tvshows/`：https://drive.google.com/drive/folders/133aYM1wwo73qtLO_sPQRi2oxL1xD2rdb （仅 Alan 的 Google 账号可见）。上传尚未完成前，原文件保留在共享电脑。
+- tvshows-work 的小型文本工作记录见 `docs/archive/tvshows-work-local/`。
