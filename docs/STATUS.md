@@ -144,5 +144,5 @@ Review: Antigravity `agy --mode plan --model gemini-4-argon-high` on this batch 
 ## 本地私有数据归档位置（2026-12-19）
 
 - `site/private/` 已转存到 Google Drive `GrokBot-Archive-2026-12-19/tvshows/`（https://drive.google.com/drive/folders/133aYM1wwo73qtLO_sPQRi2oxL1xD2rdb ，仅 Alan 的 Google 账号可见），归档包 `tvshows-site-private-20261219.tar.gz`：https://drive.google.com/file/d/1KlhG5lytTErP3NMta6-X4LtulW2B-SNC/view?usp=drivesdk ，**已上传并核实**（2026-12-19）。
-- `/workspace/tvshows-work/`（约 11 GB）仍保留在共享电脑本地，待 Alan 决定如何处理；未上传到 Drive。
+- `/workspace/tvshows-work/`（约 11 GB，YouTube 整集原声音频及中间文件）已转存到 Google Drive `GrokBot-Archive-2026-12-19/tvshows/tvshows-work`：https://drive.google.com/drive/folders/1ZLbnU7_78IPRXUd4bW54_ONn5p1RGNqw ，为 115 个 90 MiB 分卷 `tvshows-work-20261219.tar.part-000` – `part-114`（合计 10,825,584,640 字节）加 [MANIFEST-90m.txt](https://drive.google.com/file/d/1448ciYZRDRLZcGNBk8mCuV4GeoYcfyLk/view) 和 [SHA256SUMS-90m.txt](https://drive.google.com/file/d/1HZsdUDzbcL4wu0utQlRfyQf6zb2DpYMm/view)；拼接后 tar SHA-256 `4c3f8d65c2b25dfec13963b30229278cad634e2149daca79318937979260e3d5`。**已上传并核实**（2026-12-19 UTC+7）。内容明细与恢复命令见 `docs/archive/tvshows-work-local/README.md`。
 - tvshows-work 的小型文本工作记录见 `docs/archive/tvshows-work-local/`。
