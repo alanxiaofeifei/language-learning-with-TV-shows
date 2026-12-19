@@ -19,7 +19,7 @@
   - 清单 [MANIFEST-90m.txt](https://drive.google.com/file/d/1448ciYZRDRLZcGNBk8mCuV4GeoYcfyLk/view)（内容说明、各分卷字节数、恢复步骤）
   - 校验 [SHA256SUMS-90m.txt](https://drive.google.com/file/d/1HZsdUDzbcL4wu0utQlRfyQf6zb2DpYMm/view)（115 个分卷各自的 SHA-256）
   - 拼接后 tar 的 SHA-256：`4c3f8d65c2b25dfec13963b30229278cad634e2149daca79318937979260e3d5`
-  - 注意：同一 Drive 目录里可能还留有旧 500 MiB 分卷方案的 `MANIFEST.txt` / `SHA256SUMS.txt`，它们对应的是已被替换的分卷，恢复时**不要使用**，只用以 `-90m` 结尾的两个文件。
+  - 说明：旧 500 MiB 分卷方案的 `MANIFEST.txt` / `SHA256SUMS.txt` 已于 2026-12-19 移入 Google Drive 回收站（可恢复）；恢复时只用以 `-90m` 结尾的两个文件。
 
   归档内容（按 `MANIFEST-90m.txt`）：
 
