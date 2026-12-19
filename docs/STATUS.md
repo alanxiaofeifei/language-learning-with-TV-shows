@@ -143,5 +143,6 @@ Review: Antigravity `agy --mode plan --model gemini-4-argon-high` on this batch 
 
 ## 本地私有数据归档位置（2026-12-19）
 
-- `site/private/` 与 `/workspace/tvshows-work/` 计划转存到 Google Drive `GrokBot-Archive-2026-12-19/tvshows/`：https://drive.google.com/drive/folders/133aYM1wwo73qtLO_sPQRi2oxL1xD2rdb （仅 Alan 的 Google 账号可见）。上传尚未完成前，原文件保留在共享电脑。
+- `site/private/` 已转存到 Google Drive `GrokBot-Archive-2026-12-19/tvshows/`（https://drive.google.com/drive/folders/133aYM1wwo73qtLO_sPQRi2oxL1xD2rdb ，仅 Alan 的 Google 账号可见），归档包 `tvshows-site-private-20261219.tar.gz`：https://drive.google.com/file/d/1KlhG5lytTErP3NMta6-X4LtulW2B-SNC/view?usp=drivesdk ，**已上传并核实**（2026-12-19）。
+- `/workspace/tvshows-work/`（约 11 GB）仍保留在共享电脑本地，待 Alan 决定如何处理；未上传到 Drive。
 - tvshows-work 的小型文本工作记录见 `docs/archive/tvshows-work-local/`。
