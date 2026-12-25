@@ -2,12 +2,18 @@ import { WEEKS, buildDays, nextDay } from "./lib/curriculum.js";
 import { LESSONS } from "./lib/pron.js";
 import { review, queue, today } from "./lib/srs.js";
 import {
-  LANGUAGES, SHOWS, TRACKS, languageById, showsForLanguage,
+  LANGUAGES, SHOWS, TRACKS, LANG_IDS, languageById, showsForLanguage,
   href, matchRoute, isComingLanguage, isMultiShow,
 } from "./lib/catalog.js";
-import { t, setUiLang, uiLang, UI_LANGS } from "./lib/i18n.js";
-import { DEFAULT_ME, effectivePrefs, homeLanguages, fetchMe, loadLocalPrefs, saveLocalPrefs } from "./lib/prefs.js";
-import { initMulti, renderMulti, multiTrack } from "./multi.js";
+import { t, setUiLang, uiLang, UI_LANGS, EXPLAIN_LANGS } from "./lib/i18n.js";
+import {
+  DEFAULT_ME, effectivePrefs, homeLanguages, fetchMe, loadLocalPrefs, saveLocalPrefs,
+  parseInviteParams, detectBrowserPrefs, isDefaultServerProfile,
+} from "./lib/prefs.js";
+import {
+  exportProgress, parseProgressBackup, importProgress, currentProgressSummary,
+} from "./lib/progress.js";
+import { initMulti, renderMulti, multiTrack, clearMultiStores } from "./multi.js";
 import {
   LONG_STAGES, LONG_TOTAL_WEEKS, WEEK_MODES,
   buildLongWeeks, stageById, nextWeek,
@@ -27,8 +33,8 @@ const brandEl = document.getElementById("site-brand");
 let data = null, dataError = null, dataPromise = null, searchIndex = null, ctx = { lang: "vi", show: "ve-nha-di-con", track: "short" };
 const partCache = {};
 
-const state = load();
-const longState = loadLong();
+let state = load();
+let longState = loadLong();
 function load() {
   try { return { doneDays: [], watched: {}, srs: {}, newToday: { day: 0, n: 0 }, newLimit: 15, track: "short", ...JSON.parse(localStorage.getItem(KEY) || "{}") }; }
   catch { return { doneDays: [], watched: {}, srs: {}, newToday: { day: 0, n: 0 }, newLimit: 15, track: "short" }; }
@@ -144,22 +150,89 @@ function trackSwitch(route) {
     }, t("track." + id))));
 }
 
-function userMenu() {
-  const sel = (key, value, label) => h("label", {}, label + " ",
-    h("select", { onchange: (e) => { localPrefs[key] = e.target.value; saveLocalPrefs(localPrefs); applyPrefs(); route({ transition: false, preserveScroll: true }); } },
-      UI_LANGS.map((l) => h("option", { value: l, selected: l === value }, l === "zh" ? "中文" : "Tiếng Việt"))));
-  return h("details", { class: "user-menu" },
-    h("summary", { "aria-label": t("menu.ui") }, prefs.name ? t("menu.hello", { name: prefs.name }) : (prefs.uiLang === "vi" ? "VI" : "中")),
-    h("div", { class: "user-menu-pop" }, sel("uiLang", prefs.uiLang, t("menu.ui")), sel("explainLang", prefs.explainLang, t("menu.explain"))));
+const UI_LABELS = { zh: "简体中文", "zh-Hant": "繁體中文", en: "English", vi: "Tiếng Việt" };
+const EXPLAIN_LABELS = { zh: "中文", en: "English", vi: "Tiếng Việt" };
+const HTML_LANG = { zh: "zh-CN", "zh-Hant": "zh-Hant-TW", en: "en", vi: "vi" };
+
+function progressNoticePanel() {
+  return h("section", { class: "panel progress-notice reveal" },
+    h("div", { class: "progress-notice-copy" },
+      h("p", { class: "progress-notice-title" }, h("b", {}, t("progress.noticeTitle"))),
+      h("p", { class: "muted" }, t("progress.noticeBody"))),
+    h("button", { class: "btn", type: "button", onclick: () => openProgressDialog() }, t("progress.openBtn")));
 }
 
-// Vietnamese UI: Chinese shows use their Vietnamese title, others their native title (Friends, Về nhà đi con).
-function showTitleFor(show) {
-  if (uiLang() !== "vi") return show.titleZh || show.titleNative;
-  return show.language === "zh" ? (show.titleVi || show.titleNative) : show.titleNative;
+function userMenu() {
+  const showViChecked = !prefs.hideLangs.includes("vi");
+  const uiSelect = h("select", { id: "pref-ui-lang", onchange: (e) => {
+    localPrefs.uiLang = e.target.value;
+    saveLocalPrefs(localPrefs);
+    applyPrefs();
+    route({ transition: false, preserveScroll: true });
+  } }, UI_LANGS.map((l) => h("option", { value: l, selected: l === prefs.uiLang }, UI_LABELS[l] || l)));
+  const explainSelect = h("select", { id: "pref-explain-lang", onchange: (e) => {
+    const val = e.target.value;
+    localPrefs.explainLang = val;
+    if (val === "vi" && localPrefs.showViTranslations === false) delete localPrefs.showViTranslations;
+    saveLocalPrefs(localPrefs);
+    applyPrefs();
+    route({ transition: false, preserveScroll: true });
+  } }, EXPLAIN_LANGS.map((l) => h("option", { value: l, selected: l === prefs.explainLang }, EXPLAIN_LABELS[l] || l)));
+  const showViBox = h("input", { id: "pref-show-vi", type: "checkbox", checked: showViChecked, onchange: (e) => {
+    localPrefs.showViTranslations = e.target.checked;
+    saveLocalPrefs(localPrefs);
+    applyPrefs();
+    route({ transition: false, preserveScroll: true });
+  } });
+  const badge = prefs.name
+    ? t("menu.hello", { name: prefs.name })
+    : { zh: "简", "zh-Hant": "繁", en: "EN", vi: "VI" }[prefs.uiLang] || "中";
+  return h("details", { class: "user-menu" },
+    h("summary", { "aria-label": t("menu.ui") }, badge),
+    h("div", { class: "user-menu-pop" },
+      h("label", { for: "pref-ui-lang" }, t("menu.ui"), uiSelect),
+      h("label", { for: "pref-explain-lang" }, t("menu.explain"), explainSelect),
+      h("label", { class: "check-row", for: "pref-show-vi" }, showViBox, h("span", {}, t("menu.showVi"))),
+      h("button", { class: "btn ghost", type: "button", onclick: (e) => {
+        e.currentTarget.closest("details")?.removeAttribute("open");
+        openProgressDialog();
+      } }, t("menu.progress"))));
 }
-function langName(lang) { return uiLang() === "vi" ? (lang.nameVi || lang.nameZh) : lang.nameZh; }
-function langVariant(lang) { return uiLang() === "vi" ? (lang.variantVi || lang.variant) : lang.variant; }
+
+function showTitleFor(show) {
+  const L = uiLang();
+  if (L === "vi") return show.language === "zh" ? (show.titleVi || show.titleNative) : show.titleNative;
+  if (L === "en") return show.titleEn || show.titleNative;
+  return show.titleZh || show.titleNative;
+}
+function langName(lang) {
+  const L = uiLang();
+  if (L === "vi") return lang.nameVi || lang.nameZh;
+  if (L === "en") return lang.nameEn || lang.nameZh;
+  if (L === "zh-Hant") return lang.nameZhHant || lang.nameZh;
+  return lang.nameZh;
+}
+function langVariant(lang) {
+  const L = uiLang();
+  if (L === "vi") return lang.variantVi || lang.variant;
+  if (L === "en") return lang.variantEn || lang.variant;
+  if (L === "zh-Hant") return lang.variantZhHant || lang.variant;
+  return lang.variant;
+}
+function plannedTitle(p) {
+  const L = uiLang();
+  if (L === "vi") return p.titleVi || p.title;
+  if (L === "en") return p.titleEn || p.title;
+  if (L === "zh-Hant") return p.titleZhHant || p.title;
+  return p.title;
+}
+function plannedNote(p) {
+  const L = uiLang();
+  if (L === "vi") return p.noteVi;
+  if (L === "en") return p.noteEn || p.noteZh;
+  if (L === "zh-Hant") return p.noteZhHant || p.noteZh;
+  return p.noteZh;
+}
 
 function renderShell(route) {
   const onShow = route.page !== "notfound" && route.show && SHOWS[route.show];
@@ -170,9 +243,9 @@ function renderShell(route) {
     if (route.track && !multi) { state.track = route.track; save(); }
     if (route.track && multi) multiTrack(route.show, route.track);
   }
-  document.documentElement.lang = uiLang() === "vi" ? "vi" : "zh-CN";
+  document.documentElement.lang = HTML_LANG[uiLang()] || "zh-CN";
   const skip = document.querySelector(".skip"); if (skip) skip.textContent = t("skip.main");
-  for (const [id, key] of [["footer-rights", "footer.rights"], ["footer-archive", "footer.archive"], ["footer-home", "footer.home"]]) {
+  for (const [id, key] of [["footer-rights", "footer.rights"], ["footer-progress", "footer.progress"], ["footer-archive", "footer.archive"], ["footer-home", "footer.home"]]) {
     const el = document.getElementById(id); if (el) el.textContent = t(key);
   }
   navEl.setAttribute("aria-label", t("nav.label"));
@@ -219,8 +292,8 @@ function renderShell(route) {
 function plannedList(lang) {
   if (!lang.planned?.length) return null;
   return h("ul", { class: "planned" }, lang.planned.map((p) => h("li", {},
-    h("b", {}, uiLang() === "vi" ? (p.titleVi || p.title) : p.title), " · ",
-    h("span", { class: "muted" }, `${t("track." + (p.track === "short" ? "short" : "long"))} · ${uiLang() === "vi" ? p.noteVi : p.noteZh}`))));
+    h("b", {}, plannedTitle(p)), " · ",
+    h("span", { class: "muted" }, `${t("track." + (p.track === "short" ? "short" : "long"))} · ${plannedNote(p)}`))));
 }
 
 function viewHome() {
@@ -238,11 +311,12 @@ function viewHome() {
         h("div", { class: "native" }, lang.nameNative),
         h("div", { class: "name" }, langName(lang)),
         h("div", { class: "variant" }, langVariant(lang),
-          lang.status === "coming" && lang.planned?.length ? ` · ${t("lang.planned")}${t("common.colon")}${lang.planned.map((p) => uiLang() === "vi" ? (p.titleVi || p.title) : p.title).join(" / ")}` : ""),
+          lang.status === "coming" && lang.planned?.length ? ` · ${t("lang.planned")}${t("common.colon")}${lang.planned.map(plannedTitle).join(" / ")}` : ""),
       ))),
     canToggle ? h("div", { class: "actions reveal" }, h("button", { class: "btn ghost", type: "button", onclick: () => {
       localPrefs.showAllLangs = !localPrefs.showAllLangs; saveLocalPrefs(localPrefs); applyPrefs(); route({ transition: false, preserveScroll: true });
     } }, filtered ? t("home.showAll") : t("home.showMine"))) : null,
+    progressNoticePanel(),
   ];
 }
 
@@ -263,7 +337,7 @@ function viewLang(langId) {
     h("section", { class: "hero reveal" },
       h("p", { class: "eyebrow" }, langVariant(lang)),
       titleEl(langName(lang)),
-      h("p", { class: "lede" }, vn ? "目前开放两部剧：《Về nhà đi con》（回家吧，孩子，北越河内口音）是主线，同一部剧有 12 周短期版和按五年生活排的长期版；《Gạo nếp gạo tẻ》（糯米饭与籼米饭，南越口音，第 1–30 集）是长期路线里的南越加选模块。"
+      h("p", { class: "lede" }, vn ? t("lang.ledeVi")
         : shows.length > 1 ? t("lang.ledeShows") : t("lang.ledeShow", { title: shows[0]?.titleNative || "" }))),
     h("div", { class: "track-grid" }, shows.map((show) => {
       const subtitle = show.kind === "multi"
@@ -273,7 +347,7 @@ function viewLang(langId) {
         h("p", { class: "length" }, show.kind === "multi" ? t("lang.episodesN", { n: show.episodes }) : `${show.parts} 段 · 两条轨道`),
         h("h2", {}, show.kind === "multi" ? show.titleNative : show.titleZh),
         subtitle ? h("p", {}, subtitle) : null,
-        h("p", { class: "muted" }, vn ? "点进去选择短期或长期。" : t("lang.pickShow")));
+        h("p", { class: "muted" }, t("lang.pickShow")));
     })),
     lang.planned?.length ? h("section", { class: "panel reveal" }, h("h2", {}, t("lang.later")), plannedList(lang)) : null,
   ];
@@ -320,6 +394,7 @@ async function viewShortHome() {
     h("section", { class: "panel reveal" }, h("h2", {}, `本周：${wk.title}`), h("p", {}, wk.focus),
       progressBar(state.doneDays.length, 84),
       h("p", { class: "muted" }, `已完成 ${state.doneDays.length} / 84 天 · 已学卡片 ${Object.keys(state.srs).length}`)),
+    progressNoticePanel(),
     data ? null : loginCard(),
   ];
 }
@@ -422,7 +497,7 @@ function dueCount() {
 }
 
 async function viewReview() {
-  await loadData(); if (!data) return [h("h1", {}, "复习"), loginCard()];
+  await loadData(); if (!data) return [h("h1", {}, "复习"), progressNoticePanel(), loginCard()];
   const day = today();
   if (state.newToday.day !== day) state.newToday = { day, n: 0 };
   const ids = reviewPhraseIds();
@@ -430,7 +505,7 @@ async function viewReview() {
   const id = q.due[0] || q.fresh[0];
   const wrap = [h("h1", { class: "reveal" }, "复习"), h("p", { class: "muted reveal" }, `到期 ${q.due.length} · 今天还可学新卡 ${q.fresh.length} · 新卡上限 `,
     h("select", { "aria-label": t("review.newLimit"), onchange: (e) => { state.newLimit = +e.target.value; save(); route({ transition: false, preserveScroll: true }); } }, [5, 10, 15, 20, 30].map((v) => h("option", { value: v, selected: v === state.newLimit }, v))), " 张/天")];
-  if (!id) return [...wrap, h("section", { class: "panel reveal" }, h("p", {}, "今天的复习做完了。新卡来自已完成和当前的课程。"), h("a", { class: "btn", href: go({ page: "track", track: ctx.track }) }, "回轨道首页"))];
+  if (!id) return [...wrap, h("section", { class: "panel reveal" }, h("p", {}, "今天的复习做完了。新卡来自已完成和当前的课程。"), h("a", { class: "btn", href: go({ page: "track", track: ctx.track }) }, "回轨道首页")), progressNoticePanel()];
   const p = data.phrases.find((x) => x.id === id);
   const isNew = !state.srs[id];
   const back = h("div", { class: "back", hidden: true },
@@ -446,7 +521,7 @@ async function viewReview() {
     h("div", { class: "actions" }, playButton(p), h("button", { class: "btn primary", type: "button", onclick: (e) => { back.hidden = false; e.currentTarget.remove(); back.querySelector(".grades button")?.focus(); } }, "看答案")),
     back);
   if (p.clip) setTimeout(() => front.querySelector(".play")?.click(), 50);
-  return [...wrap, front];
+  return [...wrap, front, progressNoticePanel()];
 }
 
 function viewPlan() {
@@ -476,6 +551,7 @@ async function viewLongHome() {
       h("p", { class: "muted" }, "技能：" + stage.skills.join(" · ")),
       progressBar(done, LONG_TOTAL_WEEKS),
       h("p", { class: "muted" }, `已完成 ${done} / ${LONG_TOTAL_WEEKS} 周`)),
+    progressNoticePanel(),
     data ? null : loginCard(),
   ];
 }
@@ -584,16 +660,199 @@ async function viewSearch(qs) {
   return [h("h1", { class: "reveal" }, "全剧搜索"), h("p", { class: "muted reveal" }, "在 82 段台词里找一个词出现在哪些场景，点时间去 YouTube 听原声。"), input, results];
 }
 
-// Static tutorial pages (our own content, public). In-page links use the short aliases (#/vlc, #/download).
-async function viewTutorial(file) {
-  const md = await fetch(file).then((r) => r.text());
-  const box = h("section", { class: "panel prose reveal" }); box.innerHTML = md; return [box];
+// Static tutorial pages (our own content, public). Loads the current UI language with fallback to zh.
+async function viewTutorial(base) {
+  const lang = uiLang();
+  const candidates = lang !== "zh" ? [`./${base}.${lang}.html`, `./${base}.html`] : [`./${base}.html`];
+  let html = "";
+  for (const file of candidates) {
+    try {
+      const r = await fetch(file);
+      if (r.ok) { html = await r.text(); break; }
+    } catch { /* try fallback */ }
+  }
+  const box = h("section", { class: "panel prose reveal" });
+  box.innerHTML = html;
+  return [box];
 }
-const viewVlc = () => viewTutorial("./vlc.html");
-const viewDownload = () => viewTutorial("./download.html");
+const viewVlc = () => viewTutorial("vlc");
+const viewDownload = () => viewTutorial("download");
+
+function formatSummaryText(key, s, exportedAt = null) {
+  if (!s.showCount && !s.doneDays && !s.doneWeeks && !s.watchedCount && !s.srsCards && !s.hasPrefs) {
+    return t("progress.summaryEmpty");
+  }
+  const vars = {
+    shows: s.showCount,
+    days: s.doneDays,
+    weeks: s.doneWeeks,
+    watched: s.watchedCount,
+    cards: s.srsCards,
+  };
+  if (exportedAt) {
+    const d = exportedAt.slice(0, 10);
+    return t(key, { ...vars, date: d });
+  }
+  return t(key, vars);
+}
+
+function reloadAllLocalState() {
+  state = load();
+  longState = loadLong();
+  clearMultiStores();
+  const nextLocal = loadLocalPrefs();
+  for (const k of Object.keys(localPrefs)) delete localPrefs[k];
+  Object.assign(localPrefs, nextLocal);
+  applyPrefs();
+}
+
+let progressDialog = null;
+function attachClosedByFallback(dialog) {
+  if ("closedBy" in HTMLDialogElement.prototype) return;
+  const outside = (e) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let pressedOutside = false;
+  dialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e); });
+  dialog.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e)) dialog.close(); });
+}
+
+function openProgressDialog() {
+  if (!progressDialog) {
+    progressDialog = h("dialog", { id: "progress-dialog", class: "modal-dialog", "aria-labelledby": "progress-dialog-title", closedby: "any" });
+    progressDialog.addEventListener("close", () => { progressDialog.returnValue = ""; });
+    attachClosedByFallback(progressDialog);
+    document.body.append(progressDialog);
+  }
+  let parsedBackup = null;
+  const statusEl = h("p", { class: "dialog-status", role: "status", "aria-live": "polite" });
+  const previewEl = h("p", { class: "muted", id: "progress-preview" });
+  const currentEl = h("p", { class: "muted" }, formatSummaryText("progress.summary", currentProgressSummary(localStorage)));
+  const warnEl = h("p", { class: "dialog-warn", hidden: true }, t("progress.replaceWarn"));
+  const fileInput = h("input", {
+    id: "progress-import-file",
+    type: "file",
+    accept: "application/json,.json",
+    onchange: async () => {
+      parsedBackup = null;
+      previewEl.textContent = "";
+      statusEl.classList.remove("is-error");
+      fileInput.removeAttribute("aria-invalid");
+      const file = fileInput.files?.[0];
+      if (!file) { statusEl.textContent = ""; return; }
+      try {
+        const text = await file.text();
+        const res = parseProgressBackup(text);
+        if (!res.ok) {
+          const msgKey = {
+            too_large: "progress.errTooLarge",
+            invalid_json: "progress.errJson",
+            invalid_format: "progress.errFormat",
+            unsupported_version: "progress.errVersion",
+            empty: "progress.errEmpty",
+          }[res.error] || "progress.errFormat";
+          fileInput.setAttribute("aria-invalid", "true");
+          statusEl.classList.add("is-error");
+          statusEl.textContent = t(msgKey);
+          return;
+        }
+        parsedBackup = res;
+        previewEl.textContent = res.exportedAt
+          ? formatSummaryText("progress.preview", res.summary, res.exportedAt)
+          : formatSummaryText("progress.previewNoDate", res.summary);
+        statusEl.textContent = "";
+      } catch {
+        fileInput.setAttribute("aria-invalid", "true");
+        statusEl.classList.add("is-error");
+        statusEl.textContent = t("progress.errJson");
+      }
+    },
+  });
+  const mergeRadio = h("input", {
+    id: "progress-mode-merge",
+    type: "radio",
+    name: "progress-import-mode",
+    value: "merge",
+    checked: true,
+    onchange: () => { warnEl.hidden = true; },
+  });
+  const replaceRadio = h("input", {
+    id: "progress-mode-replace",
+    type: "radio",
+    name: "progress-import-mode",
+    value: "replace",
+    onchange: () => { warnEl.hidden = false; },
+  });
+  const exportBtn = h("button", {
+    type: "button",
+    class: "btn primary",
+    onclick: () => {
+      const { payload, filename } = exportProgress(localStorage);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      statusEl.classList.remove("is-error");
+      statusEl.textContent = t("progress.exported", { file: filename });
+    },
+  }, t("progress.exportBtn"));
+  const importBtn = h("button", {
+    type: "button",
+    class: "btn",
+    onclick: () => {
+      if (!parsedBackup) {
+        statusEl.classList.add("is-error");
+        statusEl.textContent = t("progress.pickFirst");
+        fileInput.focus();
+        return;
+      }
+      const mode = replaceRadio.checked ? "replace" : "merge";
+      const result = importProgress(parsedBackup, localStorage, { mode });
+      reloadAllLocalState();
+      currentEl.textContent = formatSummaryText("progress.summary", result.summary);
+      parsedBackup = null;
+      fileInput.value = "";
+      previewEl.textContent = "";
+      statusEl.classList.remove("is-error");
+      statusEl.textContent = t("progress.imported", {
+        mode: mode === "replace" ? t("progress.modeNameReplace") : t("progress.modeNameMerge"),
+        count: result.writtenKeys.length,
+      });
+      route({ transition: false, preserveScroll: true });
+    },
+  }, t("progress.importBtn"));
+
+  progressDialog.replaceChildren(
+    h("h1", { id: "progress-dialog-title" }, t("progress.dialogTitle")),
+    h("p", {}, t("progress.dialogIntro")),
+    currentEl,
+    h("div", { class: "actions" }, exportBtn),
+    h("section", { class: "dialog-section" },
+      h("h2", {}, t("progress.importHeading")),
+      h("div", { class: "file-field" },
+        h("label", { for: "progress-import-file" }, t("progress.fileLabel")),
+        fileInput),
+      previewEl,
+      h("fieldset", {},
+        h("legend", {}, t("progress.modeLegend")),
+        h("div", { class: "radio-row" }, mergeRadio, h("label", { for: "progress-mode-merge" }, t("progress.modeMerge"))),
+        h("div", { class: "radio-row" }, replaceRadio, h("label", { for: "progress-mode-replace" }, t("progress.modeReplace")))),
+      warnEl,
+      h("div", { class: "actions" }, importBtn),
+      statusEl),
+    h("form", { method: "dialog", class: "dialog-footer" },
+      h("button", { class: "btn", value: "close", autofocus: true }, t("progress.close"))));
+  progressDialog.showModal();
+}
 
 function viewNotFound() {
-  return [h("p", { class: "reveal" }, "页面不存在。"), h("a", { class: "btn", href: "#/" }, "回语言首页")];
+  return [h("p", { class: "reveal" }, t("common.notFound")), h("a", { class: "btn", href: "#/" }, t("lang.back"))];
 }
 
 async function render(route) {
@@ -634,13 +893,26 @@ async function route({ transition = true, preserveScroll = false } = {}) {
   if (!preserveScroll) window.scrollTo(0, 0);
 }
 
-// Per-user defaults: server suggestion (/private/me.json, Access-protected) + localStorage overrides.
+// Per-user defaults: server suggestion (/private/me.json, Access-protected) + invite URL params + localStorage overrides.
+// When neither localStorage nor USER_PREFS customizes the language, fall back to browser language detection.
 let me = { ...DEFAULT_ME };
 const localPrefs = loadLocalPrefs();
+const invite = parseInviteParams(location.search, LANG_IDS);
+if (invite.hasParams) {
+  Object.assign(localPrefs, invite.patch);
+  saveLocalPrefs(localPrefs);
+  try { history.replaceState(null, "", location.pathname + location.hash); } catch { /* ignore */ }
+}
+const browserDefaults = detectBrowserPrefs(navigator.languages || [navigator.language]);
 let prefs = effectivePrefs(me, localPrefs);
-function applyPrefs() { prefs = effectivePrefs(me, localPrefs); setUiLang(prefs.uiLang); }
+function applyPrefs() {
+  const mergedLocal = isDefaultServerProfile(me) ? { ...browserDefaults, ...localPrefs } : localPrefs;
+  prefs = effectivePrefs(me, mergedLocal);
+  setUiLang(prefs.uiLang);
+}
 applyPrefs();
-initMulti({ rerender: (opts) => route(opts), prefs: () => prefs });
+initMulti({ rerender: (opts) => route(opts), prefs: () => prefs, openProgress: () => openProgressDialog() });
+document.getElementById("footer-progress")?.addEventListener("click", () => openProgressDialog());
 
 initMotion();
 window.addEventListener("hashchange", () => route());

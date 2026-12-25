@@ -1,0 +1,42 @@
+<h1>How to Download Official YouTube Videos (for VLC)</h1>
+<p>This guide explains how to save videos from <b>official YouTube channels</b> locally and pair them with our <code>.srt</code> subtitles in VLC (see the <a href="#/vlc">VLC guide</a>). Pick either tool: <b>Ghost Downloader 3</b> (open-source desktop app + browser extension) or <b>SnapAny</b> (web parser, no install).</p>
+<p><b>Notice:</b> Only download content you are authorized to watch, strictly for personal study. Do not redistribute or upload it. Paid, member-only, or DRM-protected platforms (such as Netflix) cannot be downloaded this way — please do not try to bypass protection.</p>
+<h2>Option 1: Ghost Downloader 3 (Desktop App + Extension)</h2>
+<p>Project page: <a href="https://github.com/XiaoYouChR/Ghost-Downloader-3" target="_blank" rel="noopener">github.com/XiaoYouChR/Ghost-Downloader-3</a>; docs: <a href="https://gd.xychr.com/docs/" target="_blank" rel="noopener">gd.xychr.com/docs</a>.</p>
+<h3>1. Install</h3>
+<ol>
+<li>Open <a href="https://github.com/XiaoYouChR/Ghost-Downloader-3/releases" target="_blank" rel="noopener">GitHub Releases</a> and download the installer for your OS: Windows 10+ (<code>*-Setup.exe</code> or <code>*.zip</code>), macOS 13+ (<code>.dmg</code>), or Linux (<code>.AppImage</code>).</li>
+<li>Match your CPU architecture (<code>x86_64</code> or <code>arm64</code>). Windows 7 and pre-AVX CPUs are not supported.</li>
+</ol>
+<h3>2. Pair the Browser Extension</h3>
+<ol>
+<li>Open Ghost Downloader → <b>Settings → Browser Extension</b> and install the extension for your browser.</li>
+<li>In the extension settings, click <b>Auto-pair</b> and approve the prompt in the desktop app (or copy the pairing token manually).</li>
+<li>Confirm the extension displays <b>Connected</b>.</li>
+</ol>
+<h3>3. Download a YouTube Video</h3>
+<ol>
+<li>Open the YouTube video page and click the floating download button, or paste the video URL into Ghost Downloader.</li>
+<li>Pick 720p or 1080p. Keep <b>Prefer MP4 format</b> enabled so VLC plays the H.264/MP4 file smoothly.</li>
+<li>Click <b>Download</b>. When finished, right-click the task → <b>Open folder</b>.</li>
+</ol>
+<p>Tip: Do not mix YouTube's built-in <code>.vtt</code> captions with our bilingual <code>.srt</code> files.</p>
+<h2>Option 2: SnapAny (Web Tool, No Install)</h2>
+<p>Open <a href="https://snapany.com/en/youtube-video-saver" target="_blank" rel="noopener">snapany.com/en/youtube-video-saver</a>:</p>
+<ol>
+<li><b>Copy the video URL</b> from YouTube's Share button or the browser address bar.</li>
+<li><b>Paste and parse</b> the URL in SnapAny and wait a few seconds.</li>
+<li><b>Download</b> your preferred resolution.</li>
+</ol>
+<p><b>Watch out for ads:</b> Third-party app promos on the page are unvetted. You do not need to install any extra app.</p>
+<h2>Pair with Our Subtitles in VLC</h2>
+<ol>
+<li>Download the bilingual <code>.srt</code> file from the matching episode page on this site.</li>
+<li>Put both files in the same folder with the <b>exact same filename stem</b>:
+<pre>
+DouTingHao_EP01_xxxxxxxxxxx.mp4
+DouTingHao_EP01_xxxxxxxxxxx.srt
+</pre></li>
+<li>Open the video in VLC; subtitles load automatically. See the <a href="#/vlc">VLC guide</a> for font setup and shortcuts (use G / H to nudge timing by 50 ms if needed).</li>
+</ol>
+<p class="muted">Reminder: only download content you have permission to watch, for personal study only.</p>

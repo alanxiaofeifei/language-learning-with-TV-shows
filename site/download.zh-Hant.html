@@ -1,0 +1,42 @@
+<h1>怎麼把影片下載到電腦（配合 VLC 看字幕）</h1>
+<p>這一頁教你把<b>官方 YouTube</b> 上的影片存到本地，再和網站下載的 <code>.srt</code> 字幕放一起，用 VLC 觀看（VLC 用法見 <a href="#/vlc">VLC 教學</a>）。下面兩個工具任選一個：<b>Ghost Downloader 3</b>（桌面軟體 + 瀏覽器擴充功能，開源免費）或 <b>SnapAny</b>（網頁解析，免安裝）。</p>
+<p><b>請注意：</b>只下載你有權觀看的內容，僅供個人學習，請勿轉發或上傳。需要付費、會員或 DRM 保護的平台影片（例如 Netflix）不能用這種方法，也請勿嘗試繞過保護。</p>
+<h2>方法一：Ghost Downloader 3（桌面軟體 + 瀏覽器擴充功能）</h2>
+<p>專案主頁：<a href="https://github.com/XiaoYouChR/Ghost-Downloader-3" target="_blank" rel="noopener">github.com/XiaoYouChR/Ghost-Downloader-3</a>；官方文件：<a href="https://gd.xychr.com/docs/" target="_blank" rel="noopener">gd.xychr.com/docs</a>。</p>
+<h3>1. 安裝</h3>
+<ol>
+<li>開啟專案的 <a href="https://github.com/XiaoYouChR/Ghost-Downloader-3/releases" target="_blank" rel="noopener">GitHub Releases</a> 頁面，依系統選擇安裝檔：Windows 10 以上選 <code>*-Setup.exe</code> 或 <code>*.zip</code>；macOS 13 以上選 <code>.dmg</code>；Linux 選 <code>.AppImage</code>。</li>
+<li>注意選對架構（<code>x86_64</code> 或 <code>arm64</code>）。不支援 Windows 7 或缺少 AVX 指令集的舊 CPU。</li>
+</ol>
+<h3>2. 安裝瀏覽器擴充功能並配對</h3>
+<ol>
+<li>開啟 Ghost Downloader，進入 <b>設定 → 瀏覽器擴充功能</b>，安裝對應的擴充功能。</li>
+<li>開啟擴充面板 → 設定 → 點<b>自動配對</b>，桌面程式跳出請求時點<b>允許</b>。</li>
+<li>若未跳出請求，複製桌面程式裡的<b>配對權杖</b>貼到擴充設定中，顯示<b>已連線</b>即完成。</li>
+</ol>
+<h3>3. 下載 YouTube 影片</h3>
+<ol>
+<li>在瀏覽器開啟影片頁，點影片上的<b>下載按鈕</b>，或直接把連結貼進 Ghost Downloader。</li>
+<li>建議選擇 720p 或 1080p，保持「優先 MP4 格式」開啟（H.264/MP4，VLC 可直接播放）。</li>
+<li>點<b>下載</b>，完成後右鍵任務 → <b>開啟資料夾</b>。</li>
+</ol>
+<p>提醒：平台內建字幕（<code>.vtt</code>）與本站學習字幕（<code>.srt</code>）格式不同，請勿混用。</p>
+<h2>方法二：SnapAny（網頁解析，免安裝）</h2>
+<p>開啟 <a href="https://snapany.com/zh/youtube-video-saver" target="_blank" rel="noopener">snapany.com/zh/youtube-video-saver</a>：</p>
+<ol>
+<li><b>複製影片連結</b>：從 YouTube「分享 → 複製連結」或複製瀏覽器網址列。</li>
+<li><b>貼上解析</b>：貼到 SnapAny 輸入框，點解析並等待幾秒。</li>
+<li><b>下載儲存</b>：選擇清晰度後點<b>下載</b>。</li>
+</ol>
+<p><b>小心廣告：</b>頁面上的其他 App 推廣廣告未經評估，不需要為了下載影片安裝任何額外 App。</p>
+<h2>下載完成後：與本站字幕配對（VLC）</h2>
+<ol>
+<li>在學習網站對應集數下載雙語 <code>.srt</code> 字幕。</li>
+<li>把影片與 <code>.srt</code> 放進同一個資料夾，<b>檔名只差副檔名</b>：
+<pre>
+DouTingHao_EP01_xxxxxxxxxxx.mp4
+DouTingHao_EP01_xxxxxxxxxxx.srt
+</pre></li>
+<li>用 VLC 開啟影片即可自動載入字幕；詳細設定見 <a href="#/vlc">VLC 教學</a>。時間差幾秒時，在 VLC 裡按 G / H 微調 50 ms。</li>
+</ol>
+<p class="muted">再次提醒：只下載你有權觀看的內容，僅供個人學習使用。</p>

@@ -3,22 +3,43 @@ import { SHOWS } from "../site/lib/catalog.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DICT, UI_LANGS, t, setUiLang, pick } from '../site/lib/i18n.js';
-import { normalizeMe, effectivePrefs, homeLanguages, fetchMe, DEFAULT_ME } from '../site/lib/prefs.js';
+import { readFileSync, existsSync } from 'node:fs';
+import {
+  normalizeMe, effectivePrefs, homeLanguages, fetchMe, DEFAULT_ME,
+  parseInviteParams, detectBrowserPrefs, isDefaultServerProfile,
+} from '../site/lib/prefs.js';
 import { LANGUAGES } from '../site/lib/catalog.js';
 
-test('i18n: zh and vi have the same non-empty keys and the same placeholders', () => {
-  assert.deepEqual(UI_LANGS, ['zh', 'vi']);
-  const zk = Object.keys(DICT.zh).sort(), vk = Object.keys(DICT.vi).sort();
-  assert.deepEqual(vk, zk);
+test('i18n: zh, zh-Hant, en, and vi have the same non-empty keys and the same placeholders', () => {
+  assert.deepEqual(UI_LANGS, ['zh', 'zh-Hant', 'en', 'vi']);
+  const zk = Object.keys(DICT.zh).sort();
+  for (const lang of UI_LANGS) {
+    assert.deepEqual(Object.keys(DICT[lang]).sort(), zk, `keys differ for ${lang}`);
+  }
   for (const k of zk) {
-    for (const l of UI_LANGS) assert.ok(DICT[l][k].trim(), `${l}.${k} empty`);
     const ph = (s) => (s.match(/\{\w+\}/g) || []).sort();
-    assert.deepEqual(ph(DICT.vi[k]), ph(DICT.zh[k]), `placeholders differ for ${k}`);
+    const want = ph(DICT.zh[k]);
+    for (const l of UI_LANGS) {
+      assert.ok(DICT[l][k].trim(), `${l}.${k} empty`);
+      assert.deepEqual(ph(DICT[l][k]), want, `placeholders differ for ${l}.${k}`);
+    }
   }
   assert.equal(DICT.vi['home.showAll'], 'Hiện tất cả ngôn ngữ');
   assert.equal(DICT.zh['home.showAll'], '显示全部语言');
   assert.equal(DICT.zh['show.watchOwn'], '用你自己的正版来源观看');
   assert.equal(DICT.vi['show.watchOwn'], 'Xem bằng nguồn chính thức của bạn');
+});
+
+test('localized VLC and download tutorial pages exist and are non-empty for all 4 UI languages', () => {
+  for (const base of ['vlc', 'download']) {
+    for (const lang of UI_LANGS) {
+      const name = lang === 'zh' ? `${base}.html` : `${base}.${lang}.html`;
+      const url = new URL(`../site/${name}`, import.meta.url);
+      assert.ok(existsSync(url), `${name} missing`);
+      const text = readFileSync(url, 'utf8');
+      assert.ok(text.includes('<h1>') && text.length > 300, `${name} looks incomplete`);
+    }
+  }
 });
 
 test('i18n: t() switches language, fills vars, falls back to zh', () => {
@@ -165,4 +186,47 @@ test('Vietnamese multi show: source/episode notes, vi stays the target line unde
   assert.deepEqual(explainOf(show, card, linh), { meaning: '吃什么', explain: '南部说法', usage: '例句' }, 'zh-only cards still explain for a vi UI');
   // Linh's visible languages are zh/en, so the Vietnamese card stays hidden for her (display only).
   assert.ok(!homeLanguages(LANGUAGES, effectivePrefs({ visibleLangs: ['zh', 'en'] })).some((l) => l.id === 'vi'));
+});
+
+test('invite URL params, browser language auto-detection, self-service vi toggle, and en explainLang', () => {
+  assert.deepEqual(
+    parseInviteParams('?ui=vi&explain=vi&langs=zh,en,nope&showVi=1', ['zh', 'en', 'vi']),
+    {
+      patch: { uiLang: 'vi', explainLang: 'vi', visibleLangs: ['zh', 'en'], showAllLangs: false, showViTranslations: true },
+      hasParams: true,
+    },
+  );
+  assert.deepEqual(parseInviteParams('?ui=bad&explain=xx&showVi=maybe'), { patch: {}, hasParams: false });
+  assert.deepEqual(detectBrowserPrefs(['vi-VN']), { uiLang: 'vi', explainLang: 'vi', showViTranslations: true });
+  assert.deepEqual(detectBrowserPrefs(['zh-TW']), { uiLang: 'zh-Hant', explainLang: 'zh' });
+  assert.deepEqual(detectBrowserPrefs(['zh-HK']), { uiLang: 'zh-Hant', explainLang: 'zh' });
+  assert.deepEqual(detectBrowserPrefs(['zh-CN']), { uiLang: 'zh', explainLang: 'zh' });
+  assert.deepEqual(detectBrowserPrefs(['en-US']), { uiLang: 'en', explainLang: 'en' });
+  assert.deepEqual(detectBrowserPrefs(['fr-FR']), { uiLang: 'en', explainLang: 'en' });
+  assert.deepEqual(detectBrowserPrefs([]), {});
+  assert.equal(isDefaultServerProfile(DEFAULT_ME), true);
+  assert.equal(isDefaultServerProfile({ ...DEFAULT_ME, name: 'Alan' }), false);
+  assert.equal(isDefaultServerProfile({ ...DEFAULT_ME, hideLangs: [] }), false);
+
+  // Self-service unlocking of Vietnamese translations on default profile (hideLangs: ['vi']).
+  const unlockedByToggle = effectivePrefs(DEFAULT_ME, { showViTranslations: true });
+  assert.deepEqual(unlockedByToggle.hideLangs, []);
+  assert.deepEqual(readerLanguages(SHOWS.friends, unlockedByToggle), ['en', 'zh', 'vi']);
+  const unlockedByExplain = effectivePrefs(DEFAULT_ME, { explainLang: 'vi' });
+  assert.deepEqual(unlockedByExplain.hideLangs, []);
+  const reHidden = effectivePrefs({ ...DEFAULT_ME, hideLangs: [] }, { showViTranslations: false });
+  assert.deepEqual(reHidden.hideLangs, ['vi']);
+
+  // explainLang: 'en' prefers English meaning/explanation/usage and enables en line toggle.
+  const enPrefs = effectivePrefs(DEFAULT_ME, { uiLang: 'en', explainLang: 'en' });
+  const zhShow = SHOWS['dou-ting-hao'];
+  assert.deepEqual(defaultToggles(zhShow, enPrefs), { zh: true, py: true, en: true });
+  assert.deepEqual(
+    explainOf(zhShow, { meaning_en: 'All right', meaning_zh: '没问题', explain_zh: '表示同意' }, enPrefs),
+    { meaning: 'All right', explain: '表示同意', usage: '' },
+  );
+  assert.deepEqual(
+    explainOf(SHOWS.friends, { meaning_en: 'hang out', explain_en: 'spend time', usage_en: 'Let us hang out.' }, enPrefs),
+    { meaning: 'hang out', explain: 'spend time', usage: 'Let us hang out.' },
+  );
 });

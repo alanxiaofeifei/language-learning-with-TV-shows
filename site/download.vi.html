@@ -1,0 +1,42 @@
+<h1>Cách tải video YouTube chính thức về máy (dùng kèm VLC)</h1>
+<p>Trang này hướng dẫn lưu video từ <b>kênh YouTube chính thức</b> về máy tính rồi ghép với tệp phụ đề <code>.srt</code> của trang web bằng VLC (xem thêm <a href="#/vlc">hướng dẫn VLC</a>). Bạn có thể chọn một trong hai công cụ: <b>Ghost Downloader 3</b> (ứng dụng máy tính + tiện ích trình duyệt, mã nguồn mở miễn phí) hoặc <b>SnapAny</b> (dán link trực tuyến, không cần cài đặt).</p>
+<p><b>Lưu ý quan trọng:</b> Chỉ tải nội dung bạn có quyền xem và chỉ dùng để tự học cá nhân, không chia sẻ hay đăng lại. Các nền tảng trả phí, hội viên hoặc có DRM (như Netflix) không dùng được cách này — vui lòng không tìm cách vượt qua bảo vệ bản quyền.</p>
+<h2>Cách 1: Ghost Downloader 3 (ứng dụng máy tính + tiện ích trình duyệt)</h2>
+<p>Trang dự án: <a href="https://github.com/XiaoYouChR/Ghost-Downloader-3" target="_blank" rel="noopener">github.com/XiaoYouChR/Ghost-Downloader-3</a>; tài liệu: <a href="https://gd.xychr.com/docs/" target="_blank" rel="noopener">gd.xychr.com/docs</a>.</p>
+<h3>1. Cài đặt</h3>
+<ol>
+<li>Mở trang <a href="https://github.com/XiaoYouChR/Ghost-Downloader-3/releases" target="_blank" rel="noopener">GitHub Releases</a> và chọn bản phù hợp: Windows 10+ (<code>*-Setup.exe</code> hoặc <code>*.zip</code>), macOS 13+ (<code>.dmg</code>), Linux (<code>.AppImage</code>).</li>
+<li>Chọn đúng kiến trúc CPU (<code>x86_64</code> hoặc <code>arm64</code>). Không hỗ trợ Windows 7 hoặc CPU quá cũ không có AVX.</li>
+</ol>
+<h3>2. Cài tiện ích trình duyệt và ghép nối</h3>
+<ol>
+<li>Mở Ghost Downloader → <b>Settings → Browser Extension</b> để cài tiện ích cho trình duyệt.</li>
+<li>Trong phần cài đặt của tiện ích, bấm <b>Auto-pair</b> và cho phép kết nối trên ứng dụng máy tính (hoặc dán mã ghép nối thủ công).</li>
+<li>Khi trên tiện ích hiện <b>Connected</b> là đã sẵn sàng.</li>
+</ol>
+<h3>3. Tải video YouTube</h3>
+<ol>
+<li>Mở trang video trên trình duyệt, bấm nút tải xuất hiện trên video hoặc dán link trực tiếp vào Ghost Downloader.</li>
+<li>Chọn độ phân giải 720p hoặc 1080p. Giữ bật tùy chọn ưu tiên định dạng <b>MP4</b> (H.264/MP4) để VLC phát ổn định.</li>
+<li>Bấm <b>Download</b>. Tải xong thì bấm chuột phải vào tác vụ → mở thư mục chứa tệp.</li>
+</ol>
+<p>Gợi ý: Không dùng lẫn phụ đề <code>.vtt</code> mặc định của YouTube với phụ đề song ngữ <code>.srt</code> của trang này.</p>
+<h2>Cách 2: SnapAny (dùng trên web, không cần cài)</h2>
+<p>Mở <a href="https://snapany.com/vi/youtube-video-saver" target="_blank" rel="noopener">snapany.com/vi/youtube-video-saver</a>:</p>
+<ol>
+<li><b>Sao chép đường dẫn video</b> từ nút Chia sẻ trên YouTube hoặc thanh địa chỉ trình duyệt.</li>
+<li><b>Dán và phân tích</b> vào ô nhập trên SnapAny rồi chờ vài giây.</li>
+<li><b>Tải về</b> độ phân giải phù hợp.</li>
+</ol>
+<p><b>Cẩn thận quảng cáo:</b> Trang có thể hiện quảng cáo cài ứng dụng khác chưa được đánh giá; bạn không cần cài thêm bất kỳ app quảng cáo nào.</p>
+<h2>Ghép video với phụ đề bằng VLC</h2>
+<ol>
+<li>Tải tệp phụ đề song ngữ <code>.srt</code> ở đúng tập trên trang web học tập.</li>
+<li>Đặt video và tệp <code>.srt</code> vào cùng một thư mục với <b>tên giống hệt nhau (chỉ khác đuôi tệp)</b>:
+<pre>
+DouTingHao_EP01_xxxxxxxxxxx.mp4
+DouTingHao_EP01_xxxxxxxxxxx.srt
+</pre></li>
+<li>Mở video bằng VLC, phụ đề sẽ tự hiện. Xem <a href="#/vlc">hướng dẫn VLC</a> để chỉnh phông chữ tiếng Việt + chữ Hán và phím tắt (nhấn G / H để chỉnh lệch 50 ms nếu cần).</li>
+</ol>
+<p class="muted">Nhắc lại: chỉ tải nội dung bạn có quyền xem và chỉ phục vụ việc tự học cá nhân.</p>
