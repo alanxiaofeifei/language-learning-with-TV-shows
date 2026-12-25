@@ -191,6 +191,22 @@ SHOWS = {
         "seasonEpisodes": {1: 13, 2: 9},
         "audience": "用自然的中文讲解墨西哥 / 拉美西班牙语，按 CEFR 分级。遇到地区俚语（güey、no manches、chido、ahorita、¿qué onda? 等）要注明是墨西哥口语及语气轻重；和西班牙本土西语用法不同时（如 ustedes 代替 vosotros、coche/carro、ordenador/computadora）简短说明。",
     },
+    "wo-men-yu-e-de-ju-li": {
+        # Taiwan Mandarin module (2019 S01, 10 eps). PTS does not publish full episodes on YouTube, so text-only;
+        # learners watch via PTS+, CATCHPLAY+, HBO Max, or Prime Video. Source SRTs stay in Taiwan Traditional Chinese.
+        "source": "text-only",
+        "target": "zh",
+        "zhScript": "zh-Hant-TW",
+        "langs": ["zh", "py", "vi"],
+        "translate": ["vi"],
+        "explainLangs": ["zh", "vi"],
+        "level": "HSK",
+        "title": {"zh": "我們與惡的距離", "en": "The World Between Us"},
+        "srtPrefix": "WoMenYuEDeJuLi",
+        "seasonEpisodes": {1: 10},
+        "names": ["宋喬安", "劉昭國", "王赦", "丁美媚", "李大芝", "李曉明", "應思聰", "應思悅", "林一駿", "宋喬平", "品味新聞台"],
+        "audience": "学习者包含越南语母语者（中文已有工作水平，备考 HSK 5–9）与普通话母语者，本模块专攻台湾国语、繁体字阅读及新闻/法律/社会议题词汇。保留台湾繁体原文；讲解时指出台湾用语与大陆普通话的差异（如 品質/质量、計程車/出租车、影片/视频、軟體/软件、思覺失調症 等），越南语解释自然准确（北越用语）。",
+    },
 }
 
 def cfg(show_id):

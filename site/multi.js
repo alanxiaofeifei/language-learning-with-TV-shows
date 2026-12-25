@@ -8,11 +8,14 @@ import { review, queue, today } from "./lib/srs.js";
 
 import { DEFAULT_ME } from "./lib/prefs.js";
 
-let env = { rerender: () => {}, prefs: () => DEFAULT_ME };
+let env = { rerender: () => {}, prefs: () => DEFAULT_ME, openProgress: () => {} };
 export function initMulti(e) { env = { ...env, ...e }; }
 
 // ---- per-show state (localStorage, keyed per show) ----
 const stores = {};
+export function clearMultiStores() {
+  for (const k of Object.keys(stores)) delete stores[k];
+}
 function store(id) {
   if (!stores[id]) {
     const base = { doneDays: [], watched: {}, srs: {}, newToday: { day: 0, n: 0 }, newLimit: 15, toggles: null, track: "short" };
@@ -88,7 +91,15 @@ const showTitle = (show) => (show.language === "zh" || show.language === "yue" ?
 export const READINGS = ["py", "jp", "reading"];
 const LANG_ATTR = { py: "zh-Latn-pinyin", jp: "yue-Latn-jyutping", reading: "ja-Hira", yue: "zh-HK" };
 export const langAttr = (k) => LANG_ATTR[k] || k;
+export const showLangAttr = (show, k) => (k === show?.language && show?.script ? show.script : langAttr(k));
 const readingOf = (p) => p.py || p.jp || p.reading;
+function progressNotice() {
+  return h("section", { class: "panel progress-notice reveal" },
+    h("div", { class: "progress-notice-copy" },
+      h("p", { class: "progress-notice-title" }, h("b", {}, t("progress.noticeTitle"))),
+      h("p", { class: "muted" }, t("progress.noticeBody"))),
+    h("button", { class: "btn", type: "button", onclick: () => env.openProgress() }, t("progress.openBtn")));
+}
 // Episode-page note on where each line comes from (official track, our ASR + AI proofread, machine translation).
 export function ytNoteKey(show) {
   return show.viAsr ? "ep.noteYoutubeVi" : show.yueAsr ? "ep.noteYoutubeYue" : show.zhAsr ? "ep.noteYoutubeAsr" : "ep.noteYoutube";
@@ -131,9 +142,16 @@ export function readerLanguages(show, prefs, available = show.langs ?? [show.lan
 }
 export function explainOf(show, p, prefs) {
   const allowed = readerLanguages(show, prefs);
+  const field = (key, langs) => langs.filter((k) => allowed.includes(k)).map((k) => p[`${key}_${k}`]).find(Boolean) || "";
+  if (prefs.explainLang === "en") {
+    return {
+      meaning: p.meaning_en || field("meaning", ["zh", "vi"]),
+      explain: p.explain_en || field("explain", ["zh", "vi"]),
+      usage: p.usage_en || field("usage", ["zh", "vi"]),
+    };
+  }
   const preferred = prefs.explainLang === "vi" ? "vi" : "zh";
   const other = preferred === "vi" ? "zh" : "vi";
-  const field = (key, langs) => langs.filter((k) => allowed.includes(k)).map((k) => p[`${key}_${k}`]).find(Boolean) || "";
   return {
     meaning: field("meaning", [preferred, "en", other]),
     explain: field("explain", [preferred, other]),
@@ -156,7 +174,7 @@ function timeLink(show, ep, ms) {
 }
 function sourceLines(show, p) {
   const lt = p.lineText || {};
-  return readerLanguages(show, env.prefs()).filter((k) => lt[k]).map((k) => h("p", { class: "line l-" + k }, lt[k]));
+  return readerLanguages(show, env.prefs()).filter((k) => lt[k]).map((k) => h("p", { class: "line l-" + k, lang: showLangAttr(show, k) }, lt[k]));
 }
 function setFlipped(card, front, back, flipped) {
   card.classList.toggle("is-flipped", flipped);
@@ -167,7 +185,7 @@ function phraseCard(show, p, ep) {
   const x = explainOf(show, p, env.prefs());
   const front = h("div", { class: "face front" },
     h("div", { class: "card-top" }, p.level ? h("span", { class: "tag level" }, p.level) : null, h("span", { class: "tag" }, t("card.at", { ep: isYt(show) ? t("ep.title", { n: p.ep }) : p.code, t: fmt(p.start) }))),
-    h("p", { class: "vi phrase-" + show.language, lang: langAttr(show.language) }, p.phrase),
+    h("p", { class: "vi phrase-" + show.language, lang: showLangAttr(show, show.language) }, p.phrase),
     readingOf(p) ? h("p", { class: "reading", lang: langAttr(p.py ? "py" : p.jp ? "jp" : "reading") }, readingOf(p)) : null,
     h("div", { class: "actions" }, ...clipButtons(p),
       h("button", { class: "btn primary", type: "button", onclick: (e) => { e.stopPropagation(); setFlipped(card, front, back, true); } }, t("card.show"))),
@@ -233,7 +251,8 @@ export function defaultToggles(show, prefs, langs = readerLanguages(show, prefs)
   const ex = prefs.explainLang;
   const on = { [show.language]: true };
   for (const k of READINGS) if (langs.includes(k)) on[k] = true;
-  if (show.language !== ex && langs.includes(ex)) on[ex] = true;
+  if (ex === "en" && show.language !== "en" && langs.includes("en")) on.en = true;
+  else if (show.language !== ex && langs.includes(ex)) on[ex] = true;
   else if (ex === "vi" && !langs.includes(ex) && show.language !== "zh" && langs.includes("zh")) on.zh = true;
   else if (langs.includes("en") && show.language !== "en") on.en = true;
   return on;
@@ -295,7 +314,7 @@ async function viewEp(show, n) {
     const ts = isYt(show) && e.youtubeId
       ? h("a", { class: "ts", href: ytUrl(e.youtubeId, L.start), target: "_blank", rel: "noopener" }, fmt(L.start))
       : h("span", { class: "ts", title: t("show.timesApprox") }, fmt(L.start));
-    list.append(h("li", { "data-langs": langs.filter((k) => L[k]).join(" ") }, ts, h("div", { class: "stack" }, langs.filter((k) => L[k]).map((k) => h("span", { class: "l-" + k, lang: langAttr(k) }, L[k])))));
+    list.append(h("li", { "data-langs": langs.filter((k) => L[k]).join(" ") }, ts, h("div", { class: "stack" }, langs.filter((k) => L[k]).map((k) => h("span", { class: "l-" + k, lang: showLangAttr(show, k) }, L[k])))));
   }
   applyToggles();
   out.push(h("section", { class: "panel reveal" }, h("h2", {}, t("ep.transcript")),
@@ -326,6 +345,7 @@ async function viewShortHome(show) {
         h("a", { class: "btn", href: go(show, { page: "review" }) }, idx ? t("review.withDue", { n: dueCount(show) }) : t("nav.review")))),
     h("section", { class: "panel reveal" }, h("h2", {}, t("short.thisWeek", { title: wk.title })), h("p", {}, wk.focus),
       progressBar(st.doneDays.length, SHORT_DAYS), h("p", { class: "muted" }, t("show.progressDays", { d: st.doneDays.length }))),
+    progressNotice(),
     idx ? null : loginCard(show),
   ];
 }
@@ -377,8 +397,9 @@ function viewLong(show) {
     h("section", { class: "hero reveal" }, h("p", { class: "eyebrow" }, t("track.longLength")), titleEl(t("long.title")), h("p", { class: "lede" }, t(LONG_BLURB[show.language] || "long.lede"))),
     h("div", { class: "stage-list" }, stages.map((s) => h("section", { class: "panel stage-card reveal" + (s.status === "now" ? " now" : "") },
       h("p", { class: "eyebrow" }, `${pick(s.span)} · ${s.status === "now" ? t("long.now") : t("long.planned")}`),
-      h("h2", {}, s.status === "now" ? h("a", { href: go(SHOWS[s.showId || show.id], { page: "track", track: "short" }) }, s.show) : uiLang() === "vi" ? s.showVi || s.show : s.show),
+      h("h2", {}, s.status === "now" ? h("a", { href: go(SHOWS[s.showId || show.id], { page: "track", track: "short" }) }, s.show) : uiLang() === "vi" ? s.showVi || s.show : uiLang() === "en" ? s.showEn || s.show : s.show),
       h("p", {}, pick(s.goal))))),
+    progressNotice(),
   ];
 }
 
@@ -403,7 +424,7 @@ function dueCount(show) { return queue(reviewIds(show), store(show.id).srs).due.
 
 async function viewReview(show) {
   const idx = await loadIndex(show);
-  if (!idx) return [h("h1", {}, t("review.title")), loginCard(show)];
+  if (!idx) return [h("h1", {}, t("review.title")), progressNotice(), loginCard(show)];
   await loadPublic(show);
   const st = store(show.id); const day = today();
   if (st.newToday.day !== day) st.newToday = { day, n: 0 };
@@ -412,12 +433,12 @@ async function viewReview(show) {
   const wrap = [h("h1", { class: "reveal" }, t("review.title")), h("p", { class: "muted reveal" }, t("review.stats", { due: q.due.length, fresh: q.fresh.length }) + " ",
     h("select", { "aria-label": t("review.newLimit"), onchange: (e) => { st.newLimit = +e.target.value; persist(show.id); env.rerender({ transition: false, preserveScroll: true }); } },
       [5, 10, 15, 20, 30].map((v) => h("option", { value: v, selected: v === st.newLimit }, v))), " " + t("review.perDay"))];
-  if (!id) return [...wrap, h("section", { class: "panel reveal" }, h("p", {}, t("review.empty")), h("a", { class: "btn", href: go(show, { page: "track", track: multiTrack(show.id) }) }, t("review.backTrack")))];
+  if (!id) return [...wrap, h("section", { class: "panel reveal" }, h("p", {}, t("review.empty")), h("a", { class: "btn", href: go(show, { page: "track", track: multiTrack(show.id) }) }, t("review.backTrack"))), progressNotice()];
   const p = idx.phrases.find((x) => x.id === id);
   const e = epList(show).find((x) => x.n === p.ep);
   const isNew = !st.srs[id]; const x = explainOf(show, p, env.prefs());
   const back = h("div", { class: "back", hidden: true },
-    h("p", { class: "vi", lang: langAttr(show.language) }, p.phrase), readingOf(p) ? h("p", { class: "reading", lang: langAttr(p.py ? "py" : p.jp ? "jp" : "reading") }, readingOf(p)) : null,
+    h("p", { class: "vi", lang: showLangAttr(show, show.language) }, p.phrase), readingOf(p) ? h("p", { class: "reading", lang: langAttr(p.py ? "py" : p.jp ? "jp" : "reading") }, readingOf(p)) : null,
     x.meaning ? h("p", { class: "zh" }, h("b", {}, x.meaning)) : null, x.explain ? h("p", { class: "usage" }, x.explain) : null,
     ...sourceLines(show, p), h("div", { class: "actions" }, timeLink(show, e, p.start)),
     h("div", { class: "actions grades" }, ["again", "hard", "good", "easy"].map((g) =>
@@ -426,12 +447,12 @@ async function viewReview(show) {
       } }, t("grade." + g)))));
   const front = h("section", { class: "panel flash reveal" },
     h("p", { class: "eyebrow" }, (isNew ? t("review.new") : t("review.due")) + (p.level ? " · " + p.level : "")),
-    p.clip ? h("p", {}, t("review.listen")) : h("p", { class: "vi" }, p.phrase),
+    p.clip ? h("p", {}, t("review.listen")) : h("p", { class: "vi", lang: showLangAttr(show, show.language) }, p.phrase),
     h("div", { class: "actions" }, ...clipButtons(p).slice(0, 1),
       h("button", { class: "btn primary", type: "button", onclick: (ev) => { back.hidden = false; ev.currentTarget.remove(); back.querySelector(".grades button")?.focus(); } }, t("review.answer"))),
     back);
   if (p.clip) setTimeout(() => front.querySelector(".play")?.click(), 50);
-  return [...wrap, front];
+  return [...wrap, front, progressNotice()];
 }
 
 export async function renderMulti(rec) {

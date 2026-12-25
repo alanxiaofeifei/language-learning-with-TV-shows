@@ -6,7 +6,9 @@ Alan 登录生产站的 `/admin/invitees` 后，可以查看、添加和删除�
 
 管理页位于独立的 `/admin` 路径，由仅允许 Alan 使用 Google 登录的 Access 应用保护。Worker 在每个管理请求上校验 JWT 的签名、签发者、有效期和管理应用的 AUD，再将其中的邮箱与 `ADMIN_EMAIL` 比对。管理配置不全时（例如本地运行 `wrangler dev` 时未配置管理入口），Worker 返回 503。
 
-页面通过 `GET /admin/invitees/list` 读取名单。添加和删除会先弹窗显示目标邮箱，确认后向 `/admin/invitees/add` 或 `/admin/invitees/remove` 提交 JSON。Worker 校验同源 Origin、JSON 类型和绑定当前 JWT 的 CSRF 请求头。删除还须提交相同的确认邮箱。管理员和最后一个邮箱均受保护，新增后最多可有 50 条邮箱规则。
+页面通过 `GET /admin/invitees/list` 读取名单。添加和删除会先打开原生 `<dialog>` 确认弹窗显示目标邮箱（删除时默认聚焦「取消」），确认后向 `/admin/invitees/add` 或 `/admin/invitees/remove` 提交 JSON。Worker 校验同源 Origin、JSON 类型和绑定当前 JWT 的 CSRF 请求头。删除还须提交相同的确认邮箱。管理员和最后一个邮箱均受保护，新增后最多可有 50 条邮箱规则。
+
+页面下方还提供纯前端的「快速上手邀请链接 & 欢迎文案」生成器：可按受邀人常用语言（越南语 / 简体中文 / 繁體中文 / English 及其他国家）与首页默认语种生成带 `?ui=&explain=&langs=&showVi=` 参数的链接和欢迎文案（内含 Google 登录提示与浏览器本地进度备份提醒）。新受邀人打开该链接后即会自动配置前端偏好，无需每次手动改写 `USER_PREFS`；未带参数时也会按浏览器语言自动选择默认界面语言（已配置 `USER_PREFS` 的账户仍以服务端配置为准）。
 
 每次写入先 GET 最新策略，调整邮箱规则，再 PUT 整条策略。其余规则保持原有顺序，其他可写字段沿用 GET 的值。页面展示 Cloudflare 返回的结果。请一次完成一项改动，同时从多个标签页或 Cloudflare 控制台编辑可能造成相互覆盖。若出现 502，先刷新核对名单，再决定是否重试。
 

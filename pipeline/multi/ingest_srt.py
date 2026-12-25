@@ -20,9 +20,17 @@ def ms(h, m, s, f): return ((int(h) * 60 + int(m)) * 60 + int(s)) * 1000 + int(f
 
 def read_srt(path, target="en"):
     with open(path, "rb") as f: raw = f.read()
-    for enc in ("utf-8-sig", "cp1252", "latin-1"):
+    has_utf16_bom = raw.startswith((b"\xff\xfe", b"\xfe\xff"))
+    if target == "zh":
+        encs = ("utf-16", "utf-8-sig", "big5", "gb18030", "cp1252", "latin-1") if has_utf16_bom else ("utf-8-sig", "big5", "gb18030", "cp1252", "latin-1")
+    else:
+        encs = ("utf-8-sig", "cp1252", "latin-1")
+    text = None
+    for enc in encs:
         try: text = raw.decode(enc); break
         except UnicodeDecodeError: continue
+    if text is None:
+        text = raw.decode("utf-8", errors="replace")
     blocks = re.split(r"\n\s*\n", text.replace("\r\n", "\n").replace("\r", "\n"))   # CRLF and CR-only
     out = []
     for b in blocks:
@@ -59,6 +67,10 @@ def clean_text(r, target="en"):
     r = r.strip()
     if target == "ja":
         r = re.sub(r"^(?:（[^（）]*）\s*)+", "", r)
+    elif target == "zh":
+        r = re.sub(r"^(?:（[^（）]*）\s*)+", "", r)
+        r = re.sub(r"\[[^\]\n]*\]", "", r).strip()
+        r = re.sub(r"（[^（）]*(?:笑|哭|嘆氣|歎氣|音樂|掌聲|咳嗽|電話|門鈴|腳步|呼吸|沉默|旁白)[^（）]*）", "", r).strip()
     elif target in ("fr", "es"):
         r = re.sub(r"\[[^\]\n]*\]", "", r).strip()
         if target == "es":
@@ -68,6 +80,38 @@ def clean_text(r, target="en"):
             return ""
     return re.sub(r"\s+", " ", r).strip()
 
+def _default_pinyin():
+    try:
+        from pypinyin import lazy_pinyin, Style
+    except ImportError:
+        sys.exit("Chinese SRT ingest requires pypinyin in the pipeline Python environment")
+    def fn(text):
+        if not text: return ""
+        toks = lazy_pinyin(text, style=Style.TONE, errors=lambda s: list(s))
+        out = " ".join(t for t in toks if t != " ")
+        for p in "，。！？、；：,.!?;:”」』)）":
+            out = out.replace(" " + p, p)
+        for p in "“「『(（":
+            out = out.replace(p + " ", p)
+        return " ".join(out.split())
+    return fn
+
+def enrich_line(L, target, pinyin_fn=None, kana=None):
+    """Attach rule-based reading fields (py for zh, reading for ja) to one parsed cue dict."""
+    text = L.get(target, "")
+    if target == "zh":
+        if pinyin_fn is None: pinyin_fn = _default_pinyin()
+        L["py"] = pinyin_fn(text)
+    elif target == "ja":
+        if kana is None:
+            try:
+                from pykakasi import kakasi
+            except ImportError:
+                sys.exit("Japanese SRT ingest requires pykakasi in the pipeline Python environment")
+            kana = kakasi()
+        L["reading"] = "".join(token["hira"] for token in kana.convert(text))
+    return L
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("show"); ap.add_argument("work")
     ap.add_argument("--only"); ap.add_argument("--force", action="store_true"); a = ap.parse_args()
@@ -75,6 +119,7 @@ def main():
     if c["source"] != "text-only": sys.exit("ingest_srt is for text-only shows")
     target = c["target"]
     kana = None
+    pinyin_fn = _default_pinyin() if target == "zh" else None
     gen = gen_dir(a.work); done = skipped = missing = 0
     for ep in select(episodes(a.show, a.work), a.only):
         out = os.path.join(gen, ep["code"] + ".lines.json")
@@ -85,14 +130,13 @@ def main():
         lines = []
         for cue in cues:
             L = {"i": len(lines), "start": cue["start"], "end": cue["end"], target: cue[target]}
-            if target == "ja":
-                if kana is None:
-                    try:
-                        from pykakasi import kakasi
-                    except ImportError:
-                        sys.exit("Japanese SRT ingest requires pykakasi in the pipeline Python environment")
-                    kana = kakasi()
-                L["reading"] = "".join(token["hira"] for token in kana.convert(cue[target]))
+            if target == "ja" and kana is None:
+                try:
+                    from pykakasi import kakasi
+                except ImportError:
+                    sys.exit("Japanese SRT ingest requires pykakasi in the pipeline Python environment")
+                kana = kakasi()
+            enrich_line(L, target, pinyin_fn=pinyin_fn, kana=kana)
             for k in c["translate"]:
                 if old.get(cue[target], {}).get(k): L[k] = old[cue[target]][k]
             lines.append(L)

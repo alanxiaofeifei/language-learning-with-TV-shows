@@ -1,6 +1,16 @@
 # STATUS
 
-Updated 2026-11-30 (Asia/Saigon, UTC+7).
+Updated 2026-12-25.
+
+## 进度备份、多国受邀人体验与后续剧集规划 (2026-12-25) — 代码完成，待 PR 合并与部署
+
+- **GitHub 追踪**：Issues #16–#21（总览见 [`docs/ROADMAP-NEXT-SHOWS.md`](ROADMAP-NEXT-SHOWS.md)）。
+- **学习进度告知与导入/导出（#16）**：新增纯模块 `site/lib/progress.js`（白名单 key、防原型污染、<= 5 MB 校验、字段清洗、`merge` / `replace` 两种导入模式）及 `tests/progress.test.js`。首页、短期/长期轨道页、复习页、菜单和页脚均提供本地存储告知与原生 `<dialog>` 导入/导出弹窗。
+- **多国/多母语受邀人体验（#17）**：界面扩展为 `zh` / `zh-Hant` / `en` / `vi` 四语，讲解支持 `zh` / `en` / `vi`；新增菜单「显示越南语翻译」自助开关（解除默认 `hideLangs: ["vi"]`）、邀请链接参数（`?ui=&explain=&langs=&showVi=`）、浏览器语言自动检测（不覆盖已有 `USER_PREFS`）。补齐 `vlc` / `download` 四语教程页；升级 `/admin/invitees` 为原生 `<dialog>` 确认与多语邀请链接/欢迎文案生成器（保留全部 CSP/nonce/CSRF/无 `innerHTML` 约束）。
+- **后续剧集规划与管线准备（#18–#21）**：
+  - 3(a) `kai-xin-su-di` 41–100（#19）：新增 `pipeline/multi/fetch_playlist_tsv.py` 与单测；公开目录仍保持 40 集，待私有数据构建完成后切换。
+  - 3(b) `wo-men-yu-e-de-ju-li`（#20）：`text-only` 模式，在 `common.py`、`ingest_srt.py`（UTF-8/UTF-16/Big5/GB18030 + 懒加载 `pypinyin`）、`textmatch.py`、`translate_lines.py`、`extract_phrases_multi.py` 完成台湾繁体中文支持及离线单测；公开目录暂未提前启用。
+  - 计划中（#21）：魁北克法语剧（首选 *M'entends-tu?*）与西班牙本土西语剧（首选 *Paquita Salas*）规划已写入 `docs/ROADMAP-NEXT-SHOWS.md`。
 
 ## 受邀人管理入口 /admin/invitees (2026-11-30) — 已部署（2026-11-30 17:36 UTC+7）
 

@@ -63,7 +63,8 @@ export async function verifyAccessJwt(token, opts) {
 // Display only, NOT authorization: Access + the JWT check above decide who may read /private/*.
 // The response never contains the email.
 export const DEFAULT_PREFS = Object.freeze({ visibleLangs: null, hideLangs: Object.freeze(["vi"]), uiLang: "zh", explainLang: "zh", name: null });
-const UI_LANGS = ["zh", "vi"];
+const UI_LANGS = ["zh", "zh-Hant", "en", "vi"];
+const EXPLAIN_LANGS = ["zh", "en", "vi"];
 
 function parsePrefsMap(raw) {
   if (!raw) return {};
@@ -87,7 +88,7 @@ export function prefsFor(email, rawMap) {
     out.visibleLangs = list.length ? list : null;
   }
   if (UI_LANGS.includes(p.uiLang)) out.uiLang = p.uiLang;
-  if (UI_LANGS.includes(p.explainLang)) out.explainLang = p.explainLang;
+  if (EXPLAIN_LANGS.includes(p.explainLang)) out.explainLang = p.explainLang;
   if (typeof p.name === "string" && p.name.trim() && !p.name.includes("@")) out.name = p.name.trim().slice(0, 40);
   return out;
 }

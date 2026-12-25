@@ -61,6 +61,12 @@ test('prefsFor maps lowercase emails, ignores junk and defaults unknown users', 
   assert.deepEqual(prefsFor('alan@example.test', {
     'alan@example.test': { hideLangs: ['vi', 'eng', 'BAD', 7, 'x', 'long'] },
   }).hideLangs, ['vi', 'eng']);
+  assert.deepEqual(prefsFor('tw@example.test', {
+    'tw@example.test': { uiLang: 'zh-Hant', explainLang: 'en', hideLangs: [] },
+  }), { visibleLangs: null, hideLangs: [], uiLang: 'zh-Hant', explainLang: 'en', name: null });
+  assert.deepEqual(prefsFor('intl@example.test', {
+    'intl@example.test': { uiLang: 'en', explainLang: 'en', name: 'Sam' },
+  }), { visibleLangs: null, hideLangs: ['vi'], uiLang: 'en', explainLang: 'en', name: 'Sam' });
 });
 
 async function meEnv(prefs) {

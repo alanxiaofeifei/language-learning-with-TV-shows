@@ -1,0 +1,47 @@
+<h1>用 VLC 看《Về nhà đi con》越中雙語字幕</h1>
+<p class="muted">還沒有影片檔案？見「<a href="#/download">下載影片</a>」教學。</p>
+<p>字幕時間軸對應 <b>VFC Official</b> 頻道的上傳版本（播放清單 <code>PLdilN7V0FSOGDiPmg4MVIjP9dfLm0qxWA</code>，按劇情順序編為 P01–P82，見 <code>data/ve-nha-di-con/parts.json</code>）。從別的頻道下載的版本剪輯不同，時間會對不上。其他語言的劇（純文字材料）字幕時間是近似的，對不上時在 VLC 裡按 G / H 微調。</p>
+<p>每條字幕兩行：上面越南語（已按語意斷句、修正大部分自動辨識錯誤），下面簡體中文。檔案為 UTF-8（帶 BOM），Windows 和 macOS 的 VLC 都能直接識別。</p>
+<h2>1. 放好檔案（推薦：同名自動載入）</h2>
+<p>字幕在學習網站每一段的「下載雙語字幕 .srt」按鈕（登入後可見），檔名形如 <code>VeNhaDiCon_P01_08B-aPzkLAg.srt</code>。</p>
+<ol>
+<li>新增一個資料夾，例如 <code>D:\Vietnamese\VeNhaDiCon\</code>。</li>
+<li>影片與字幕放在同一個資料夾，<b>檔名只差副檔名</b>：</li>
+<pre>
+VeNhaDiCon_P01_08B-aPzkLAg.mp4
+VeNhaDiCon_P01_08B-aPzkLAg.srt
+</pre>
+<li>用 VLC 開啟影片，字幕會自動出現。沒出現就按第 2 步手動加入。</li>
+</ol>
+<h2>2. 手動載入字幕</h2>
+<ul>
+<li><b>Windows</b>：播放影片 → 選單 <b>字幕 (Subtitle) → 加入字幕檔 (Add Subtitle File…)</b> → 選 <code>.srt</code>。</li>
+<li><b>macOS</b>：播放影片 → 選單 <b>字幕 (Subtitles) → 加入字幕檔… (Add Subtitle File…)</b>。</li>
+<li>兩個系統都可以直接把 <code>.srt</code> <b>拖進正在播放的 VLC 視窗</b>。</li>
+<li>有多條字幕時：<b>字幕 → 字幕軌 (Sub Track)</b> 選目前這一條。</li>
+</ul>
+<h2>3. 字型與大小（越南語聲調符號 + 中文都要能顯示）</h2>
+<ol>
+<li><b>Windows</b>：工具 (Tools) → 偏好設定 (Preferences) → <b>字幕/OSD (Subtitles/OSD)</b>；<b>macOS</b>：VLC → 設定 (Settings) → <b>字幕 (Subtitles)</b>。</li>
+<li>字型選同時包含越南語與中文的：Windows 用 <b>Microsoft YaHei</b> 或 <b>Noto Sans CJK TC</b>；macOS 用 <b>PingFang TC</b> 或 <b>Noto Sans CJK TC</b>。看到方框或聲調符號錯位，就換另一款。</li>
+<li>字級建議選「大 (Large)」，勾選背景/描邊方便看清。</li>
+<li>預設編碼 (Default encoding) 選 <b>Universal (UTF-8)</b>。</li>
+<li>儲存後<b>重新啟動 VLC</b> 生效。</li>
+</ol>
+<h2>4. 學習時最常用的操作</h2>
+<table>
+<tr><th>操作</th><th>Windows</th><th>macOS</th></tr>
+<tr><td>暫停 / 繼續</td><td>空白鍵</td><td>空白鍵</td></tr>
+<tr><td>倒退 3 秒（重聽一句）</td><td>Shift + ←</td><td>⌘ + ⌃ + ←</td></tr>
+<tr><td>字幕提前 / 延後 50 ms（對不上時）</td><td>G / H</td><td>G / H</td></tr>
+<tr><td>放慢 / 恢復播放速度</td><td><code>[</code> / <code>=</code></td><td>播放 (Playback) → 播放速度</td></tr>
+<tr><td>單句循環 (A-B)</td><td>檢視 → 進階控制，點 A-B 按鈕兩次</td><td>播放 → A→B 循環</td></tr>
+<tr><td>關字幕（只聽不看）</td><td>字幕 → 字幕軌 → 停用</td><td>同左</td></tr>
+</table>
+<h2>5. 建議的每日看法（約 45 分鐘）</h2>
+<ol>
+<li>先在網站看當天這一集的 10–15 個「常用表達」，聽原聲片段，跟讀 3 遍。</li>
+<li>VLC 開啟雙語字幕看一遍全集，聽到卡片裡的句子時暫停，跟讀。</li>
+<li>第二遍（或只挑 5 分鐘片段）關掉字幕只聽，檢驗能聽出幾個詞塊。</li>
+<li>回網站做複習評分，系統會安排明天要複習的卡片。</li>
+</ol>

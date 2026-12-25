@@ -754,6 +754,9 @@ test('admin HTML page CSP/headers, unknown admin paths (404), and unsupported HT
     const html1 = await r1.text();
     assert.ok(html1.includes(`<style nonce="${nonceMatch1[1]}">`));
     assert.ok(html1.includes(`<script nonce="${nonceMatch1[1]}">`));
+    assert.ok(html1.includes('<dialog id="confirm-dialog"'));
+    assert.ok(!html1.includes('role="dialog"') && !html1.includes('aria-modal'));
+    assert.ok(html1.includes('name="preset"') && html1.includes('value="zh-Hant"') && html1.includes('value="vi"'));
     assertNoSecretOrEmailLeak(html1);
     assert.doesNotMatch(html1, /innerHTML/i);
 
