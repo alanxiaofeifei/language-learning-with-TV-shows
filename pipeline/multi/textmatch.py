@@ -3,9 +3,10 @@ import re
 import unicodedata
 from vi_text import fold as _vi_fold, contains_words as _vi_contains
 
-_ZH_DROP = re.compile(r"[\s，。！？、,.!?…\"'“”‘’]")
-# Hong Kong variant pairs a model may write either way (裡/裏 ...); folded only for matching, never for display.
+_ZH_DROP = re.compile(r"[\s，。！？、,.!?…\"'“”‘’「」『』《》〈〉—–：；（）()【】\[\]]")
+# Hong Kong / Taiwan variant pairs a model may write either way (裡/裏 ...); folded only for matching, never for display.
 _YUE_FOLD = str.maketrans({"裏": "裡", "著": "着", "麵": "麪", "綫": "線", "峯": "峰", "啓": "啟", "衞": "衛"})
+_ZH_FOLD = str.maketrans({"裏": "裡", "臺": "台", "著": "着", "綫": "線", "啓": "啟", "衞": "衛", "峯": "峰"})
 
 def norm(s, zh, language=None):
     """ja: normalize width and drop spaces, punctuation and symbols. yue: the same plus HK variant folding.
@@ -33,7 +34,7 @@ def norm(s, zh, language=None):
         folded = folded.replace("n\u0303", "\u00f1")
         s = "".join(ch for ch in folded if not unicodedata.category(ch).startswith("M"))
         return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9ñ ]", " ", s)).strip()
-    if zh: return _ZH_DROP.sub("", s)
+    if zh: return _ZH_DROP.sub("", s).translate(_ZH_FOLD)
     s = s.lower().replace("\u2019", "'").replace("\u2018", "'")
     if language == "fr":
         s = s.replace("'", " ")

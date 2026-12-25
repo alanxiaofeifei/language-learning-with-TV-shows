@@ -27,7 +27,11 @@ def system(c, langs):
     label = SOURCE_NAMES.get(source, "")
     names = "保留原名" if label else "保留英文原名"
     if source == "zh":           # Chinese drama: Hán-Việt names in Vietnamese; English-named characters keep them
-        label, names = "中文", "越南语里用汉越音（如 樊胜美 → Phàn Thắng Mỹ），本来用英文名的人物（如 安迪 → Andy）用英文名"
+        if c.get("zhScript") == "zh-Hant-TW":
+            label = "台湾繁体中文"
+            names = "越南语里用汉越音（如 宋喬安 → Tống Kiều An、王赦 → Vương Xá、劉昭國 → Lưu Chiêu Quốc），注意保留台湾用语语境（如 思覺失調症、計程車、品質、新聞台）"
+        else:
+            label, names = "中文", "越南语里用汉越音（如 樊胜美 → Phàn Thắng Mỹ），本来用英文名的人物（如 安迪 → Andy）用英文名"
         if "en" in c["langs"]: names += "；行尾〔英文〕是官方英文字幕，只作理解参考，不要输出"
     if source == "vi":           # Southern Vietnamese drama -> Chinese for a Mandarin-native learner
         names = ("保留越南语原名并带声调符号（如 Hân、Hương），不要音译成汉字；称呼（anh/chị/em/má/ba/cô/dì/ông/bà/con）"
